@@ -162,6 +162,8 @@ The heartbeat is optional. Its interval `I` is set per scenario (`0` means off).
 - The source emits heartbeat `k` at time `k·I` for `k = 1, 2, ...` while `k·I < E`. It carries `next_seq = 1 + `(the highest sequence with source time `<= k·I`).
 - The heartbeat arrives at `k·I + L` and is processed after data items with the same timestamp (section 3).
 - On arrival, `H = max(H, next_seq - 1)`. If this makes `H > A`, the gap is detected.
+- A missing sequence `s` is therefore also detected at the first heartbeat arrival with `next_seq > s` that comes before `s` itself arrives (and before `E`), if that is earlier than the first later sequence. The gap reports use this moment for every policy. The naive policy ignores heartbeats, so for naive the detection is reported but not acted on.
+- Each heartbeat arrival is one trace row with class `heartbeat`, where `seq` is the announced `next_seq` and `occurrence` is `k`. A gap-aware policy that sees `H > A` there starts withholding, and snapshot + replay requests a snapshot.
 
 A lost final event has no later sequence to reveal it. With heartbeats off, it must be reported as `UNDETECTED_AT_END`. With heartbeats on, it is detected at the first heartbeat arrival that announces it.
 

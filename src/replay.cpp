@@ -21,9 +21,26 @@ std::optional<Price> spread_of(const std::optional<Price>& bid, const std::optio
     return *ask - *bid;
 }
 
+// Heartbeat k is sent at k*I while k*I < E and arrives at k*I + L. It announces next_seq =
+// 1 + the highest sequence with source time <= k*I (docs/SEMANTICS.md section 9).
+struct Heartbeat { Time arrival; Seq next_seq; };
+std::vector<Heartbeat> heartbeats(const std::vector<Event>& tape, const Scenario& sc) {
+    std::vector<Heartbeat> out;
+    const Time interval = sc.heartbeat_interval, end = sc.observation_end;
+    if (interval <= 0) return out;
+    std::size_t sent = 0;
+    for (Time t = interval; t < end; t += interval) {
+        while (sent < tape.size() && tape[sent].time <= t) ++sent;
+        out.push_back({t + sc.transit_latency, sent + 1});
+        if (interval > end - t) break;  // the next send time would pass the end (and could overflow)
+    }
+    return out;
+}
+
 // Durations and moments from the trace's change points (docs/SEMANTICS.md sections 5-7).
 void summarize(const std::vector<Event>& tape, const std::vector<Delivery>& deliveries,
-               const Scenario& sc, const std::vector<TraceRow>& rows, Summary& sum) {
+               const std::vector<Heartbeat>& beats, const Scenario& sc, const std::vector<TraceRow>& rows,
+               Summary& sum) {
     const Time end = sc.observation_end;
     // Row i's state holds over [rows[i].time, next row's time), the last one until the end.
     auto length = [&](std::size_t i) { return (i + 1 < rows.size() ? rows[i + 1].time : end) - rows[i].time; };
@@ -69,6 +86,11 @@ void summarize(const std::vector<Event>& tape, const std::vector<Delivery>& deli
         for (const Delivery& d : deliveries)
             if (d.seq > s && d.time < end && (!arrival || d.time < *arrival) && (!g.detected || d.time < *g.detected))
                 g.detected = d.time;
+        // Or once a heartbeat announcing s arrives before s does (section 9).
+        for (const Heartbeat& h : beats)
+            if (h.next_seq > s && h.arrival < end && (!arrival || h.arrival < *arrival) &&
+                (!g.detected || h.arrival < *g.detected))
+                g.detected = h.arrival;
         // Trusted again: first settled row at or after detection that publishes with s applied.
         // The naive policy never withholds, so it is never "trusted again".
         if (g.detected && sum.policy != Policy::naive) {
@@ -175,7 +197,6 @@ RunResult run_replay(const std::vector<Event>& tape, const Scenario& sc, Policy 
 RunResult run_replay(const std::vector<Event>& tape, const std::vector<Delivery>& schedule, const Scenario& sc,
                      Policy policy) {
     if (!sc.fault_rules.empty()) throw std::invalid_argument("replay: expand the seeded fault rules first");
-    if (sc.heartbeat_interval != 0) throw std::invalid_argument("replay: heartbeats are not implemented yet");
     if (policy == Policy::retransmit) throw std::invalid_argument("replay: the retransmit policy is not implemented yet");
     for (std::size_t i = 0; i < tape.size(); ++i) {
         if (tape[i].seq != i + 1) throw std::invalid_argument("replay: tape sequences must be 1, 2, 3, ...");
@@ -192,6 +213,10 @@ RunResult run_replay(const std::vector<Event>& tape, const std::vector<Delivery>
         queue.schedule({tape[i].time, EventClass::source, tape[i].seq, 1}, {i, {}});
     for (const Delivery& d : out.deliveries)
         queue.schedule({d.time, EventClass::delivery, d.seq, d.occurrence}, {d.seq - 1, {}});
+    // Heartbeat keys: seq is the announced next_seq, occurrence is the heartbeat number k.
+    const std::vector<Heartbeat> beats = heartbeats(tape, sc);
+    std::uint32_t k = 0;
+    for (const Heartbeat& h : beats) queue.schedule({h.arrival, EventClass::heartbeat, h.next_seq, ++k}, {});
 
     const bool gap_aware = policy != Policy::naive;
     Book reference, naive;
@@ -252,6 +277,17 @@ RunResult run_replay(const std::vector<Event>& tape, const std::vector<Delivery>
                 request_snapshot(key.time);
                 action += ";snapshot_requested";
             }
+        } else if (key.cls == EventClass::heartbeat) {
+            // The naive policy ignores heartbeats; its gap reports still record the detection moment.
+            action = "heartbeat";
+            if (gap_aware) {
+                receiver.announce(key.seq);
+                if (!was_withheld && !receiver.fresh()) action += ";gap_detected";
+                if (!receiver.fresh() && policy == Policy::snapshot_replay && !snapshot_pending) {
+                    request_snapshot(key.time);
+                    action += ";snapshot_requested";
+                }
+            }
         } else {
             throw std::logic_error("replay: unexpected event class");
         }
@@ -278,7 +314,7 @@ RunResult run_replay(const std::vector<Event>& tape, const std::vector<Delivery>
         out.trace.push_back(std::move(row));
     }
     sum.unprocessed_items = queue.size();
-    summarize(tape, out.deliveries, sc, out.trace, sum);
+    summarize(tape, out.deliveries, beats, sc, out.trace, sum);
     return out;
 }
 }

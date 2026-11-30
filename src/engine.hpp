@@ -171,6 +171,8 @@ public:
             if (!inserted && !(it->second==e)) throw std::logic_error("conflicting sequence");
         }
     }
+    // A heartbeat announces that every sequence below next_seq has been sent.
+    void announce(Seq next_seq) { if (next_seq) high_=std::max(high_,next_seq-1); }
     // A snapshot older than what is already applied is stale: it is ignored and false is returned,
     // which is normal when a gap heals by itself before a requested snapshot arrives.
     bool restore(const Snapshot& snap) {

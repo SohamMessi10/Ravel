@@ -47,9 +47,11 @@ Milestone 2: fault scenarios. Milestone 1 (timed replay) is complete.
 
 | Milestone 2.3b: seeded fault generation (#35) | VERIFIED | 10/10 CTest tests in all presets with no warnings; golden outputs unchanged; making every seeded rule always hit made `replay_tests` fail at the seed-sensitivity check (`replay_test.cpp:192`) |
 
+| Milestone 2.4: heartbeats carrying the next expected sequence (#37) | VERIFIED | 10/10 CTest tests in all presets with no warnings; golden outputs unchanged; making `Receiver::announce` a no-op made `replay_tests` fail at the lost-final-event heartbeat check |
+
 ## In progress
 
-- Nothing open. Next is milestone 2.4.
+- Nothing open. Next is milestone 2.5.
 
 ## Open verification items
 
@@ -59,7 +61,6 @@ Milestone 2: fault scenarios. Milestone 1 (timed replay) is complete.
 
 Milestone 2 (fault scenarios), one issue per reviewable unit:
 
-4. Heartbeat carrying the next expected sequence
 5. The five named scenarios from the brief (harmless duplicate, self-healing reordering, lost best-bid cancel, lost deep-book update, undetectable final loss), with expected outcomes written in the test before the first run
 
 ## Known bugs
@@ -150,13 +151,15 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `canonical_determinism` (two `ravel-run` passes, every output file byte-identical, manifest included) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `canonical_golden_outputs` (`ravel-run` output byte-identical to the reviewed `fixtures/golden/` files) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `export_tests` (FNV-1a vectors; timed-command errors with line numbers; exact `trace.csv` and `deliveries.csv` text; summary run, control and effect; manifest fields) | PASS in `debug`, `release`, `asan` | Same machine |
-| CTest `replay_tests` (lost cancel under each policy; lost deep bid gives latent time; exact schedules and refused conflicts for each fault type; self-healing delay with a stale snapshot; reorder; harmless duplicate; `NO_GAP`; burst loss; exact seeded expansions and collisions; seed repeatability and sensitivity; a 25% seeded drop rate on 1,000 events; 0 ms and 1 ms no-fault controls; undetected at observation end; determinism; durations sum to the window) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `replay_tests` (lost cancel under each policy; lost deep bid gives latent time; exact schedules and refused conflicts for each fault type; self-healing delay with a stale snapshot; reorder; harmless duplicate; `NO_GAP`; burst loss; exact seeded expansions and collisions; seed repeatability and sensitivity; a 25% seeded drop rate on 1,000 events; heartbeats revealing a lost final event and a lost cancel, and leaving no-fault controls unchanged; 0 ms and 1 ms no-fault controls; undetected at observation end; determinism; durations sum to the window) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `scenario_tests` (valid file plus one negative case per strictness rule, including each seeded-rule rule) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `random_tests` (splitmix64 known answers for seeds 1234567 and 0; bounded draws; shuffle) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `scheduler_tests` (exact ties across all six classes; key precedence; duplicate, backwards and empty errors; 20 seeded shuffles of 144 keys) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-11-30: branch `replay/heartbeat` (#37): 10/10 CTest tests in all presets; no-op `announce` mutation caught.
 
 - 2026-11-30: branch `faults/seeded` (#35): 10/10 CTest tests in all presets; always-hit mutation caught.
 
