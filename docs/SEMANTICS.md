@@ -205,7 +205,7 @@ Running the same scenario twice must produce byte-identical files.
 
 These are recorded so they are decided deliberately, not by accident:
 
-- How the naive policy handles a mutation for an order it never saw (#4). Decided in milestone 2.
+- **Decided (#4):** when the naive policy cannot apply a delivered event to its book (an execute or cancel for an order it never saw, a removal larger than the quantity it holds, or an add for an ID it already holds), it skips that event, counts it as a rejected mutation, and keeps publishing from its unchanged book. The count is reported in the summary.
 - The visible outcome of buffer overflow (#1). Decided in milestone 3.
 - What happens to a snapshot older than `A` (#5). Ignored and counted is planned; decided in milestone 3.
 - Faulted heartbeats, if needed. Decided in milestone 2 or 3.
