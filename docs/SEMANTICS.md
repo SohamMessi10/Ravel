@@ -207,5 +207,6 @@ These are recorded so they are decided deliberately, not by accident:
 
 - **Decided (#4):** when the naive policy cannot apply a delivered event to its book (an execute or cancel for an order it never saw, a removal larger than the quantity it holds, or an add for an ID it already holds), it skips that event, counts it as a rejected mutation, and keeps publishing from its unchanged book. The count is reported in the summary.
 - The visible outcome of buffer overflow (#1). Decided in milestone 3.
-- What happens to a snapshot older than `A` (#5). Ignored and counted is planned; decided in milestone 3.
+- **Decided (#5):** a snapshot older than `A` (for example, one that arrives after a delayed event already healed the gap) is ignored and counted as stale. It never moves the consumer backwards.
+- **Decided (faults):** a missing sequence is either lost (it never arrives) or late (delayed, or the first of a reordered pair). If a late sequence arrives before any later one, nothing was ever missing, and its outcome is `NO_GAP`. A duplicate never makes a sequence missing.
 - Faulted heartbeats, if needed. Decided in milestone 2 or 3.
