@@ -12,6 +12,7 @@
     "rejected_mutations": 0,
     "spread_defined_mismatch_ns": 0,
     "spread_error_tick_ns": 0,
+    "stale_snapshots": 0,
     "unprocessed_items": 0,
     "withheld_ns": 0,
     "wrong_ns": 0
@@ -33,6 +34,7 @@
       {
         "detected_ns": 13000000,
         "detection_delay_ns": 3000000,
+        "lost": true,
         "outcome": "RESOLVED",
         "recovery_time_ns": 12000000,
         "seq": 6,
@@ -50,6 +52,7 @@
     "rejected_mutations": 0,
     "spread_defined_mismatch_ns": 0,
     "spread_error_tick_ns": 3000000,
+    "stale_snapshots": 0,
     "unprocessed_items": 0,
     "withheld_ns": 12000000,
     "wrong_ns": 3000000

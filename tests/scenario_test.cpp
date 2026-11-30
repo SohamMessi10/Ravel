@@ -82,7 +82,27 @@ int main() try {
     CHECK(rejects([](json& j) { j["input"]["path"] = ""; }, "input.path: must not be empty"));
     CHECK(rejects([](json& j) { j["input"]["fnv1a64"] = "0123456789ABCDEF"; }, "expected 16 lowercase hex digits"));
     CHECK(rejects([](json& j) { j["input"]["fnv1a64"] = "0123"; }, "expected 16 lowercase hex digits"));
-    CHECK(rejects([](json& j) { j["faults"][0]["type"] = "reorder"; }, "faults[0].type: unknown fault type"));
+    CHECK(rejects([](json& j) { j["faults"][0]["type"] = "jitter"; }, "faults[0].type: unknown fault type"));
+    // Every fault type: its exact keys parse, and each type has its own required keys.
+    {
+        json j = valid();
+        j["faults"] = json::parse(R"([{"type": "drop", "seq": 6},
+            {"type": "burst_drop", "first_seq": 8, "count": 3},
+            {"type": "delay", "seq": 12, "extra_ns": 5},
+            {"type": "duplicate", "seq": 13, "extra_ns": 0},
+            {"type": "reorder", "seq": 14}])");
+        CHECK(parse_scenario(j.dump()).faults == std::vector<Fault>{
+            {FaultType::drop, 6}, {FaultType::burst_drop, 8, 3}, {FaultType::delay, 12, 1, 5},
+            {FaultType::duplicate, 13, 1, 0}, {FaultType::reorder, 14}});
+    }
+    CHECK(rejects([](json& j) { j["faults"][0] = {{"type", "delay"}, {"seq", 6}}; }, "faults[0]: missing key 'extra_ns'"));
+    CHECK(rejects([](json& j) { j["faults"][0] = {{"type", "delay"}, {"seq", 6}, {"extra_ns", 0}}; },
+                  "faults[0].extra_ns: must be at least 1"));
+    CHECK(rejects([](json& j) { j["faults"][0] = {{"type", "burst_drop"}, {"first_seq", 6}, {"count", 0}}; },
+                  "faults[0].count: must be at least 1"));
+    CHECK(rejects([](json& j) { j["faults"][0] = {{"type", "reorder"}, {"seq", 6}, {"extra_ns", 1}}; },
+                  "faults[0]: unknown key 'extra_ns'"));
+    CHECK(rejects([](json& j) { j["faults"][0] = {{"seq", 6}}; }, "faults[0]: missing key 'type'"));
     CHECK(rejects([](json& j) { j["faults"][0]["seq"] = 0; }, "faults[0].seq: must be at least 1"));
     CHECK(rejects([](json& j) { j["faults"].push_back(j["faults"][0]); }, "faults[1]: duplicate fault"));
     CHECK(rejects([](json& j) { j["faults"] = json::object(); }, "faults: expected an array"));

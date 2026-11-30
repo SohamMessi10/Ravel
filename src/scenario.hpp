@@ -13,10 +13,18 @@ struct ScenarioError : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
-enum class FaultType { drop };
+// JSON forms (all keys required):
+//   {"type": "drop", "seq": N}
+//   {"type": "burst_drop", "first_seq": N, "count": K}       drops N .. N+K-1
+//   {"type": "delay", "seq": N, "extra_ns": D}               arrives D later (D >= 1)
+//   {"type": "duplicate", "seq": N, "extra_ns": D}           a second copy arrives D after the first
+//   {"type": "reorder", "seq": N}                            N and N+1 swap delivery times
+enum class FaultType { drop, burst_drop, delay, duplicate, reorder };
 struct Fault {
     FaultType type;
-    Seq seq;
+    Seq seq;          // first affected sequence
+    Seq count = 1;    // burst_drop only
+    Time extra = 0;   // delay and duplicate only
     bool operator==(const Fault&) const = default;
 };
 

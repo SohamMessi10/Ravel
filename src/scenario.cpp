@@ -127,9 +127,25 @@ Scenario parse_scenario(std::string_view json_text) {
     if (!faults.is_array()) fail(top + ".faults", "expected an array");
     for (std::size_t i = 0; i < faults.size(); ++i) {
         const std::string where = top + ".faults[" + std::to_string(i) + "]";
-        require_keys(faults[i], where, {"type", "seq"});
-        if (get_string(faults[i], where, "type") != "drop") fail(where + ".type", "unknown fault type");
-        Fault f{FaultType::drop, get_uint(faults[i], where, "seq", 1)};
+        const json& fj = faults[i];
+        if (!fj.is_object()) fail(where, "expected an object");
+        if (!fj.contains("type")) fail(where, "missing key 'type'");
+        const std::string type = get_string(fj, where, "type");
+        Fault f{FaultType::drop, 0};
+        if (type == "drop" || type == "reorder") {
+            require_keys(fj, where, {"type", "seq"});
+            f = {type == "drop" ? FaultType::drop : FaultType::reorder, get_uint(fj, where, "seq", 1)};
+        } else if (type == "burst_drop") {
+            require_keys(fj, where, {"type", "first_seq", "count"});
+            f = {FaultType::burst_drop, get_uint(fj, where, "first_seq", 1), get_uint(fj, where, "count", 1)};
+        } else if (type == "delay" || type == "duplicate") {
+            require_keys(fj, where, {"type", "seq", "extra_ns"});
+            const bool delay = type == "delay";
+            f = {delay ? FaultType::delay : FaultType::duplicate, get_uint(fj, where, "seq", 1), 1,
+                 get_int(fj, where, "extra_ns", delay ? 1 : 0)};
+        } else {
+            fail(where + ".type", "unknown fault type");
+        }
         if (std::find(s.faults.begin(), s.faults.end(), f) != s.faults.end()) fail(where, "duplicate fault");
         s.faults.push_back(f);
     }
