@@ -71,6 +71,7 @@ json summary_body(const Summary& s) {
     j["reconstruction_checks"] = s.reconstruction_checks;
     j["reconstruction_failures"] = s.reconstruction_failures;
     j["unprocessed_items"] = s.unprocessed_items;
+    j["rejected_mutations"] = s.rejected_mutations;
     json gaps = json::array();
     for (const GapReport& g : s.gaps) {
         gaps.push_back({{"seq", g.seq}, {"source_time_ns", g.source_time}, {"wrong_ns", opt_json(g.wrong)},

@@ -74,6 +74,16 @@ int main() try {
         CHECK(m.correct_ns == ms(1) && m.wrong_ns == ms(31) && m.latent_ns == ms(8));
         CHECK(m.gaps[0].detected == ms(2) && m.gaps[0].wrong == ms(1));
     }
+    // Losing the add of order 2 (sequence 2): the naive consumer cannot apply its later cancel
+    // (sequence 4), so it skips and counts it (#4). Wrong [2, 10) ms (bid 99 against 100), then correct,
+    // because the reference has also removed order 2 by then.
+    {
+        const Summary m = run(scenario({{FaultType::drop, 2}}, 0, ms(40)), Policy::naive);
+        CHECK(m.rejected_mutations == 1);
+        CHECK(m.wrong_ns == ms(8) && m.correct_ns == ms(32) && m.latent_ns == 0);
+        CHECK(m.gaps[0].detected == ms(3) && m.gaps[0].outcome == GapOutcome::not_acted_on);
+        CHECK(run(lost_cancel, Policy::naive).rejected_mutations == 0);
+    }
     // No-fault controls. Zero latency: always correct. 1 ms latency: each top-of-book change
     // (1, 2, 3, 10 ms) is wrong for 1 ms and each deep change (13, 15 ms) is latent for 1 ms.
     for (Policy p : {Policy::naive, Policy::gap_aware, Policy::snapshot_replay}) {
