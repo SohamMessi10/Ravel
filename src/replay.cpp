@@ -258,8 +258,12 @@ RunResult run_replay(const std::vector<Event>& tape, const std::vector<Delivery>
         } else if (key.cls == EventClass::delivery) {
             const Seq before = receiver.applied;
             const Event& e = tape[item.index];
-            receiver.receive(e);
+            const Receipt receipt = receiver.receive(e);
             action = receiver.applied > before ? "applied" : e.seq <= before ? "duplicate_ignored" : "buffered";
+            if (receipt == Receipt::overflow) {
+                ++sum.buffer_overflows;
+                action = "overflow_dropped";
+            }
             if (!was_withheld && !receiver.fresh()) action = "gap_detected";
             if (!receiver.fresh() && policy == Policy::snapshot_replay && !snapshot_pending) {
                 request_snapshot(key.time);

@@ -155,6 +155,22 @@ int main() try {
         CHECK(m.gaps[0].lost && m.gaps[0].outcome == GapOutcome::unresolved_at_end);
         CHECK(m.wrong_ns == ms(5) && m.withheld_ns == ms(25));
     }
+    // Buffer overflow (#1), capacity 1, sequence 4 lost: 5 is buffered at 13 ms, 6 overflows at 15 ms.
+    // Snapshot + replay: the 25 ms snapshot (taken at 13 ms, covers 1-5) cannot reach 6, so a second
+    // snapshot (taken at 25 ms, covers 1-6) installs at 37 ms. Gap-aware withholds to the end either way.
+    {
+        Scenario small = lost_cancel;
+        small.buffer_capacity = 1;
+        const Summary s = run(small, Policy::snapshot_replay);
+        CHECK(s.buffer_overflows == 1 && s.wrong_ns == ms(3) && s.withheld_ns == ms(24) && s.correct_ns == ms(13));
+        CHECK(s.gaps.at(0).trusted == ms(37) && s.reconstruction_checks == 1);
+        const RunResult raw = run_replay(tape(), small, Policy::snapshot_replay);
+        CHECK(raw.trace.at(10).time == ms(15) && raw.trace[10].seq == 6 && raw.trace[10].action == "overflow_dropped");
+        const Summary g = run(small, Policy::gap_aware);
+        CHECK(g.buffer_overflows == 1 && g.withheld_ns == ms(27));
+        CHECK(run(small, Policy::naive).buffer_overflows == 0);
+        CHECK(run(lost_cancel, Policy::snapshot_replay).buffer_overflows == 0);
+    }
     // Seeded rules. Certain hits (per_million = 1,000,000) give exact, hand-checkable results.
     {
         Scenario s = scenario({{FaultType::delay, 4, 1, ms(5)}}, 0, ms(40));

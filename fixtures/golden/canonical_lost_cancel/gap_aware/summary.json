@@ -1,5 +1,6 @@
 {
   "control": {
+    "buffer_overflows": 0,
     "correct_ns": 50000000,
     "first_wrong_ns": null,
     "gaps": [],
@@ -28,6 +29,7 @@
   "observation_end_ns": 50000000,
   "policy": "gap_aware",
   "run": {
+    "buffer_overflows": 0,
     "correct_ns": 10000000,
     "first_wrong_ns": 10000000,
     "gaps": [
