@@ -28,6 +28,18 @@ struct Fault {
     bool operator==(const Fault&) const = default;
 };
 
+// A seeded fault rule, written in the same "faults" array:
+//   {"type": "seeded", "fault": "drop"|"delay"|"duplicate"|"reorder", "per_million": P, "extra_ns": D}
+// Each sequence is hit with probability P / 1,000,000 (1 <= P <= 1,000,000). extra_ns follows the
+// fault's own rule (delay >= 1, duplicate >= 0) and must be 0 for drop and reorder.
+// Rules are expanded into explicit faults before the schedule is built (expand_fault_rules).
+struct FaultRule {
+    FaultType type;
+    std::uint64_t per_million;
+    Time extra = 0;
+    bool operator==(const FaultRule&) const = default;
+};
+
 enum class Policy { naive, gap_aware, retransmit, snapshot_replay };
 
 // Schema version 1. Every field is required; times are integer nanoseconds.
@@ -44,6 +56,7 @@ struct Scenario {
     std::size_t buffer_capacity;
     Time heartbeat_interval;     // 0 = no heartbeat
     Time observation_end;
+    std::vector<FaultRule> fault_rules; // seeded rules, in file order (draw order depends on it)
 };
 
 // Strict parse: unknown keys, missing keys, wrong types and out-of-range values throw ScenarioError.

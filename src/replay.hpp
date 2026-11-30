@@ -72,6 +72,13 @@ struct RunResult {
     Summary summary;
 };
 
+// Expands the seeded fault rules into explicit faults and returns the scenario with no rules left.
+// SplitMix64(seed) draws once per (sequence, rule), sequences ascending and rules in file order, so the
+// draws never depend on earlier outcomes. A hit is skipped when its sequence (or, for a reorder, either
+// sequence of the pair) is already claimed, when a reorder has no next sequence, or when the next
+// sequence's source time is not later.
+Scenario expand_fault_rules(const std::vector<Event>& tape, Scenario scenario);
+
 // The explicit delivery schedule, in arrival order: source time + transit latency, then the faults
 // applied (drop, burst_drop, delay, duplicate, reorder). Built once, before any consumer runs.
 std::vector<Delivery> build_deliveries(const std::vector<Event>& tape, const Scenario& scenario);

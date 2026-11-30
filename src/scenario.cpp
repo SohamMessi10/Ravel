@@ -132,6 +132,25 @@ Scenario parse_scenario(std::string_view json_text) {
         if (!fj.contains("type")) fail(where, "missing key 'type'");
         const std::string type = get_string(fj, where, "type");
         Fault f{FaultType::drop, 0};
+        if (type == "seeded") {
+            require_keys(fj, where, {"type", "fault", "per_million", "extra_ns"});
+            const std::string kind = get_string(fj, where, "fault");
+            FaultRule r{FaultType::drop, 0};
+            if (kind == "drop") r.type = FaultType::drop;
+            else if (kind == "delay") r.type = FaultType::delay;
+            else if (kind == "duplicate") r.type = FaultType::duplicate;
+            else if (kind == "reorder") r.type = FaultType::reorder;
+            else fail(where + ".fault", "must be drop, delay, duplicate or reorder");
+            r.per_million = get_uint(fj, where, "per_million", 1);
+            if (r.per_million > 1'000'000) fail(where + ".per_million", "must be at most 1000000");
+            r.extra = get_int(fj, where, "extra_ns", r.type == FaultType::delay ? 1 : 0);
+            if ((r.type == FaultType::drop || r.type == FaultType::reorder) && r.extra != 0)
+                fail(where + ".extra_ns", "must be 0 for drop and reorder");
+            if (std::find(s.fault_rules.begin(), s.fault_rules.end(), r) != s.fault_rules.end())
+                fail(where, "duplicate fault");
+            s.fault_rules.push_back(r);
+            continue;
+        }
         if (type == "drop" || type == "reorder") {
             require_keys(fj, where, {"type", "seq"});
             f = {type == "drop" ? FaultType::drop : FaultType::reorder, get_uint(fj, where, "seq", 1)};

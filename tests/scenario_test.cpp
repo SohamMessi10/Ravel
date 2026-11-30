@@ -102,6 +102,30 @@ int main() try {
                   "faults[0].count: must be at least 1"));
     CHECK(rejects([](json& j) { j["faults"][0] = {{"type", "reorder"}, {"seq", 6}, {"extra_ns", 1}}; },
                   "faults[0]: unknown key 'extra_ns'"));
+    // Seeded rules share the faults array but are kept apart, in file order.
+    {
+        json j = valid();
+        j["faults"].push_back({{"type", "seeded"}, {"fault", "delay"}, {"per_million", 1000}, {"extra_ns", 5}});
+        j["faults"].push_back({{"type", "seeded"}, {"fault", "drop"}, {"per_million", 1000000}, {"extra_ns", 0}});
+        const Scenario s = parse_scenario(j.dump());
+        CHECK(s.faults == std::vector<Fault>{{FaultType::drop, 6}});
+        CHECK(s.fault_rules == (std::vector<FaultRule>{{FaultType::delay, 1000, 5}, {FaultType::drop, 1000000, 0}}));
+        CHECK(parse_scenario(valid().dump()).fault_rules.empty());
+    }
+    auto seeded = [](const std::string& fault, std::int64_t per_million, std::int64_t extra) {
+        return [=](json& j) {
+            j["faults"][0] = {{"type", "seeded"}, {"fault", fault}, {"per_million", per_million}, {"extra_ns", extra}};
+        };
+    };
+    CHECK(rejects(seeded("burst_drop", 10, 0), "faults[0].fault: must be drop, delay, duplicate or reorder"));
+    CHECK(rejects(seeded("drop", 0, 0), "faults[0].per_million: must be at least 1"));
+    CHECK(rejects(seeded("drop", 1000001, 0), "faults[0].per_million: must be at most 1000000"));
+    CHECK(rejects(seeded("drop", 10, 1), "faults[0].extra_ns: must be 0 for drop and reorder"));
+    CHECK(rejects(seeded("delay", 10, 0), "faults[0].extra_ns: must be at least 1"));
+    CHECK(rejects([](json& j) { j["faults"][0] = {{"type", "seeded"}, {"fault", "drop"}, {"per_million", 10}}; },
+                  "faults[0]: missing key 'extra_ns'"));
+    CHECK(rejects([&](json& j) { seeded("drop", 10, 0)(j); j["faults"].push_back(j["faults"][0]); },
+                  "faults[1]: duplicate fault"));
     CHECK(rejects([](json& j) { j["faults"][0] = {{"seq", 6}}; }, "faults[0]: missing key 'type'"));
     CHECK(rejects([](json& j) { j["faults"][0]["seq"] = 0; }, "faults[0].seq: must be at least 1"));
     CHECK(rejects([](json& j) { j["faults"].push_back(j["faults"][0]); }, "faults[1]: duplicate fault"));

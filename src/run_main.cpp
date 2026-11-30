@@ -23,12 +23,13 @@ int main(int argc, char** argv) try {
     if (argc != 4) throw std::invalid_argument("usage: ravel-run <scenario.json> <output_dir> <git_commit>");
     const std::string scenario_file = argv[1];
     const std::string scenario_text = read_file(scenario_file);
-    const Scenario sc = parse_scenario(scenario_text);
-    const std::string input = read_file(sc.input_path);
-    if (fnv1a64(input) != sc.input_fnv1a64)
-        throw std::runtime_error("input " + sc.input_path + " has fnv1a64 " + hex64(fnv1a64(input)) +
-                                 ", scenario expects " + hex64(sc.input_fnv1a64));
+    const Scenario parsed = parse_scenario(scenario_text);
+    const std::string input = read_file(parsed.input_path);
+    if (fnv1a64(input) != parsed.input_fnv1a64)
+        throw std::runtime_error("input " + parsed.input_path + " has fnv1a64 " + hex64(fnv1a64(input)) +
+                                 ", scenario expects " + hex64(parsed.input_fnv1a64));
     const std::vector<Event> tape = parse_commands(input);
+    const Scenario sc = expand_fault_rules(tape, parsed);
     Scenario control_sc = sc;
     control_sc.faults.clear();
     const BuildInfo build{argv[3], build::compiler, build::build_type, build::flags};
