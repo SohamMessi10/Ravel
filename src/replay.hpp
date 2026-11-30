@@ -84,7 +84,8 @@ Scenario expand_fault_rules(const std::vector<Event>& tape, Scenario scenario);
 std::vector<Delivery> build_deliveries(const std::vector<Event>& tape, const Scenario& scenario);
 
 // Replays the tape against one policy using the given schedule, so every policy can receive the
-// identical schedule. Heartbeats and the retransmit policy are not implemented yet.
+// identical schedule. Heartbeats (scenario.heartbeat_interval > 0) are generated
+// from the tape. The retransmit policy is not implemented yet.
 RunResult run_replay(const std::vector<Event>& tape, const std::vector<Delivery>& schedule,
                      const Scenario& scenario, Policy policy);
 // Convenience: builds the schedule from the scenario first.

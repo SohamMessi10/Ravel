@@ -221,11 +221,44 @@ int main() try {
         bool threw = false;
         try { run_replay(tape(), lost_cancel, Policy::retransmit); } catch (const std::invalid_argument&) { threw = true; }
         CHECK(threw);
-        Scenario hb = lost_cancel;
-        hb.heartbeat_interval = ms(5);
-        threw = false;
-        try { run_replay(tape(), hb, Policy::naive); } catch (const std::invalid_argument&) { threw = true; }
-        CHECK(threw);
+    }
+    // Heartbeats every 5 ms (sent at 5, 10, ..., 35 ms) announce the next sequence (SEMANTICS.md section 9).
+    // Lost final event (sequence 6, deep ask at 15 ms): without heartbeats it is never detected; with them
+    // the 15 ms heartbeat reveals it. Gap-aware withholds [15, 40); snapshot + replay asks at 15 ms and
+    // installs at 27 ms; naive stays latent and reports the detection without acting on it.
+    {
+        Scenario s = scenario({{FaultType::drop, 6}}, 0, ms(40));
+        CHECK(run(s, Policy::gap_aware).gaps.at(0).outcome == GapOutcome::undetected_at_end);
+        s.heartbeat_interval = ms(5);
+        const RunResult raw = run_replay(tape(), s, Policy::gap_aware);
+        std::size_t beats = 0;
+        for (const TraceRow& r : raw.trace) beats += r.cls == EventClass::heartbeat;
+        CHECK(beats == 7);
+        const Summary g = run(s, Policy::gap_aware);
+        CHECK(g.correct_ns == ms(15) && g.withheld_ns == ms(25) && g.latent_ns == 0 && g.wrong_ns == 0);
+        CHECK(g.gaps.at(0).detected == ms(15) && g.gaps[0].outcome == GapOutcome::unresolved_at_end);
+        const Summary r = run(s, Policy::snapshot_replay);
+        CHECK(r.withheld_ns == ms(12) && r.correct_ns == ms(28) && r.reconstruction_checks == 1);
+        CHECK(r.gaps.at(0).trusted == ms(27) && r.gaps[0].outcome == GapOutcome::resolved);
+        const Summary n = run(s, Policy::naive);
+        CHECK(n.latent_ns == ms(25) && n.gaps.at(0).detected == ms(15) && n.gaps[0].outcome == GapOutcome::not_acted_on);
+    }
+    // Lost cancel with heartbeats: the 10 ms heartbeat is processed right after the 10 ms source event,
+    // so the loss is detected at the same instant and there is no wrong time at all.
+    {
+        Scenario s = lost_cancel;
+        s.heartbeat_interval = ms(5);
+        const Summary m = run(s, Policy::snapshot_replay);
+        CHECK(m.wrong_ns == 0 && m.withheld_ns == ms(12) && m.correct_ns == ms(28) && !m.first_wrong);
+        CHECK(m.gaps.at(0).detected == ms(10) && m.gaps[0].trusted == ms(22) && !m.gaps[0].wrong);
+    }
+    // No faults, 1 ms latency: heartbeat k arrives after the deliveries with the same timestamp, so it
+    // never withholds and the results equal the no-heartbeat control.
+    for (Policy p : {Policy::naive, Policy::gap_aware, Policy::snapshot_replay}) {
+        Scenario s = scenario({}, ms(1), ms(40));
+        s.heartbeat_interval = ms(5);
+        const Summary m = run(s, p);
+        CHECK(m.wrong_ns == ms(4) && m.latent_ns == ms(2) && m.withheld_ns == 0 && m.gaps.empty());
     }
     std::cout << "PASS: replay intervals, three moments per loss, latent divergence, controls, observation end, determinism\n";
 } catch (const std::exception& e) {std::cerr << "FAIL: " << e.what() << '\n'; return 1;}
