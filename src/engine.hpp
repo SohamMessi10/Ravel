@@ -144,6 +144,9 @@ public:
     }
 };
 struct Snapshot {Seq seq; Book book;};
+// What happened to one received event. overflow: the buffer was full, so the out-of-order event
+// was dropped; its sequence still counts as seen, so the gap stays visible (#1).
+enum class Receipt {applied, duplicate, buffered, overflow};
 class Receiver {
     std::size_t capacity_;
     std::map<Seq,Event> pending_;
@@ -161,15 +164,17 @@ public:
     Seq applied=0;
     bool fresh() const {return applied==high_;}
     Seq observed() const {return high_;}
-    void receive(Event e) {
+    Receipt receive(Event e) {
         if (!e.seq) throw std::invalid_argument("zero sequence");
-        if (e.seq<=applied) return;
+        if (e.seq<=applied) return Receipt::duplicate;
         high_=std::max(high_,e.seq);
-        if(e.seq==applied+1) {book.apply(e); ++applied; drain(); return;}
+        if(e.seq==applied+1) {book.apply(e); ++applied; drain(); return Receipt::applied;}
         if (pending_.size()<capacity_ || pending_.contains(e.seq)) {
             auto [it,inserted]=pending_.emplace(e.seq,e);
             if (!inserted && !(it->second==e)) throw std::logic_error("conflicting sequence");
+            return Receipt::buffered;
         }
+        return Receipt::overflow;
     }
     // A heartbeat announces that every sequence below next_seq has been sent.
     void announce(Seq next_seq) { if (next_seq) high_=std::max(high_,next_seq-1); }

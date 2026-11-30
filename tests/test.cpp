@@ -64,6 +64,17 @@ int main() try {
         for(auto e:events){shuffled.receive(e);shuffled.receive(e);}
         CHECK(shuffled.fresh() && shuffled.book==truth && shuffled.applied==7);
     }
+    // A full buffer drops the arriving out-of-order event and reports it (#1). The dropped
+    // sequence still counts as seen, so the receiver stays visibly behind instead of silently stuck.
+    {
+        auto by_seq=[&](Seq s){return *std::find_if(events.begin(),events.end(),[&](const Event& e){return e.seq==s;});};
+        Receiver small(1);
+        CHECK(small.receive(by_seq(1))==Receipt::applied);
+        CHECK(small.receive(by_seq(3))==Receipt::buffered && small.receive(by_seq(4))==Receipt::overflow);
+        CHECK(small.observed()==4 && small.applied==1 && !small.fresh());
+        CHECK(small.receive(by_seq(1))==Receipt::duplicate && small.receive(by_seq(3))==Receipt::buffered);
+        CHECK(small.receive(by_seq(2))==Receipt::applied && small.applied==3 && !small.fresh());
+    }
     // Independent oracle: scan every resting order. Increasing IDs give arrival order here.
     // Each submission gets source time = its ID in nanoseconds.
     Exchange tested; Book reconstructed; std::map<Id,Order> oracle; Seq sequence=0;
