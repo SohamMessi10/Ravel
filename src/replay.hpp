@@ -63,6 +63,7 @@ struct Summary {
     std::uint64_t reconstruction_checks = 0, reconstruction_failures = 0, unprocessed_items = 0;
     std::uint64_t rejected_mutations = 0; // naive only: delivered events its book could not apply
     std::uint64_t stale_snapshots = 0;    // snapshots older than the applied sequence, ignored
+    std::uint64_t buffer_overflows = 0;   // out-of-order deliveries dropped because the buffer was full
     bool operator==(const Summary&) const = default;
 };
 
