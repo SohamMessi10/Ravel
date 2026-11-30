@@ -12,6 +12,12 @@ foreach(var IN ITEMS RUN SCENARIO NAME OUT GOLDEN WORKDIR)
   endif()
 endforeach()
 
+# Relative paths are resolved against WORKDIR, which is resolved against the current directory (#31).
+cmake_path(ABSOLUTE_PATH WORKDIR NORMALIZE)
+foreach(var IN ITEMS RUN OUT GOLDEN)
+  cmake_path(ABSOLUTE_PATH ${var} BASE_DIRECTORY "${WORKDIR}" NORMALIZE)
+endforeach()
+
 file(REMOVE_RECURSE "${OUT}")
 execute_process(
   COMMAND "${RUN}" "${SCENARIO}" "${OUT}" golden

@@ -41,6 +41,8 @@ Milestone 2: fault scenarios. Milestone 1 (timed replay) is complete.
 
 | Milestone 2.2: the naive policy skips and counts mutations it cannot apply (#4) | VERIFIED | Losing the add of order 2 gives 1 rejected cancel, wrong for 8 ms then correct, with no crash; golden summaries gained `rejected_mutations: 0` and nothing else; 10/10 CTest tests in all presets |
 
+| Fix #31: the CMake test scripts resolve relative paths against `WORKDIR` | VERIFIED | The manual determinism mutation with relative paths now reaches the file comparison and fails on `manifest.json`; 10/10 CTest tests in all presets |
+
 ## In progress
 
 - Nothing open. Next is milestone 2.3.
@@ -71,6 +73,7 @@ Fixed:
 | #3 | The seeded test workload depended on `std::shuffle`'s implementation-defined draw count | Milestone 1.3: `ravel::SplitMix64` and `ravel::shuffle` (#12) |
 | #2 | `Book` keyed orders by ID and ignored FIFO order within a price level | Milestone 1.4: per-level FIFO ladders and queue-order equality (#14) |
 | #4 | The naive consumer crashed on a mutation for an order it never saw | Milestone 2.2: skipped and counted as `rejected_mutations` (`SEMANTICS.md` §13) |
+| #31 | `run_twice.cmake` and `compare_run.cmake` found no files when given relative paths | `cmake_path(ABSOLUTE_PATH … BASE_DIRECTORY WORKDIR NORMALIZE)` on every path input |
 | #19 | The scenario parser accepted duplicate JSON keys, whose value nlohmann/json leaves unspecified | Milestone 2.1: a parser callback rejects any repeated key within one object |
 
 ## Verified facts
@@ -91,6 +94,7 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | splitmix64, seed 1234567, first five outputs: 6457827717110365317, 3203168211198807973, 9817491932198370423, 4593380528125082431, 16408922859458223821 | https://rosettacode.org/wiki/Pseudo-random_numbers/Splitmix64 |
 | Homebrew `cmake` 4.5.0 has an arm64 Sequoia bottle | https://formulae.brew.sh/formula/cmake |
 | FNV-1a 64: offset basis `0xcbf29ce484222325`, prime `0x100000001b3`, xor then multiply. Test vectors "" → `cbf29ce484222325`, "a" → `af63dc4c8601ec8c`, "foobar" → `85944171f73967e8` (the vectors were read from a summary; `export_tests` passes against them) | https://datatracker.ietf.org/doc/html/draft-eastlake-fnv (RFC 9923) |
+| `cmake_path(ABSOLUTE_PATH <var> [BASE_DIRECTORY <dir>] [NORMALIZE])` (added in 3.20) evaluates a relative path against the base, which defaults to `CMAKE_CURRENT_SOURCE_DIR`; in `cmake -P` mode that variable is the current working directory | https://cmake.org/cmake/help/latest/command/cmake_path.html, https://cmake.org/cmake/help/latest/variable/CMAKE_CURRENT_SOURCE_DIR.html |
 | `configure_file(<in> <out> @ONLY)` replaces only `@VAR@`, rewrites the output only when its content changes, and treats a relative output path as relative to `CMAKE_CURRENT_BINARY_DIR` | https://cmake.org/cmake/help/latest/command/configure_file.html |
 | nlohmann/json latest stable is v3.12.0 (2025-04-11); `json.tar.xz` SHA-256 is `42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa` | https://github.com/nlohmann/json/releases |
 | nlohmann/json FetchContent: `FetchContent_Declare(json URL …/v3.12.0/json.tar.xz)`, `FetchContent_MakeAvailable(json)`, link `nlohmann_json::nlohmann_json`; the archive has no tests, so they are not built | https://json.nlohmann.me/integration/cmake/ |
