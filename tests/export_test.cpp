@@ -34,7 +34,7 @@ int main() try {
     CHECK(rejects("B 1 99 10\n", "line 1: expected <time_ns>"));
 
     // Exact CSV text for a two-order run with no faults and zero latency.
-    const Scenario sc{"tiny", "inline", 0, 0, 0, {}, {Policy::naive}, 0, 0, 16, 0, 3'000'000};
+    const Scenario sc{"tiny", "inline", 0, 0, 0, {}, {Policy::naive}, 0, 0, 16, 0, 3'000'000, {}};
     const RunResult run = run_replay(tape, sc, Policy::naive);
     CHECK(trace_csv(run.trace) ==
           "time_ns,class,seq,occurrence,source_seq,ref_bid_ticks,ref_ask_ticks,status,bid_ticks,ask_ticks,"

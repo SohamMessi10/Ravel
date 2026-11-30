@@ -45,9 +45,11 @@ Milestone 2: fault scenarios. Milestone 1 (timed replay) is complete.
 
 | Milestone 2.3a: fault types and one delivery schedule shared by every policy (#33, fixes #5) | VERIFIED | 10/10 CTest tests in all presets with no warnings; golden summaries gained only `"lost": true` and `"stale_snapshots": 0`; turning reorder into a no-op made `replay_tests` fail at `replay_test.cpp:95` |
 
-| Milestone 2.3b: seeded fault generation (#35) | VERIFIED | 10/10 CTest tests in all presets with no warnings; golden outputs unchanged; making every seeded rule always hit made `replay_tests` fail at the seed-sensitivity check (`replay_test.cpp:192`) |
+| Milestone 2.3b: seeded fault generation (#35) | VERIFIED | 10/10 CTest tests in all presets; golden outputs unchanged (the Block 1 output was not pasted, and a `-Wmissing-field-initializers` warning in `export_test.cpp` was merged unnoticed; see #39); making every seeded rule always hit made `replay_tests` fail at the seed-sensitivity check (`replay_test.cpp:192`) |
 
-| Milestone 2.4: heartbeats carrying the next expected sequence (#37) | VERIFIED | 10/10 CTest tests in all presets with no warnings; golden outputs unchanged; making `Receiver::announce` a no-op made `replay_tests` fail at the lost-final-event heartbeat check |
+| Milestone 2.4: heartbeats carrying the next expected sequence (#37) | VERIFIED | 10/10 CTest tests in all presets; golden outputs unchanged; on `main` after the merge, making `Receiver::announce` a no-op made `replay_tests` fail at the lost-final-event heartbeat check (`replay_test.cpp:238`). Merged with the #39 warning still present |
+
+| Fix #39: `export_test.cpp` initializes `Scenario::fault_rules` | VERIFIED | Clean rebuilds (`--clean-first`) in all three presets print no warnings; 10/10 CTest tests in all presets |
 
 ## In progress
 
@@ -77,6 +79,7 @@ Fixed:
 | #2 | `Book` keyed orders by ID and ignored FIFO order within a price level | Milestone 1.4: per-level FIFO ladders and queue-order equality (#14) |
 | #4 | The naive consumer crashed on a mutation for an order it never saw | Milestone 2.2: skipped and counted as `rejected_mutations` (`SEMANTICS.md` §13) |
 | #5 | `Receiver::restore` threw on a snapshot older than `applied` | Milestone 2.3a: returns `false`, changes nothing, counted as `stale_snapshots` (`SEMANTICS.md` §13) |
+| #39 | `export_test.cpp` built with a `-Wmissing-field-initializers` warning after `Scenario::fault_rules` was added (#36) | The initializer sets `fault_rules`; verification now rebuilds with `--clean-first` so every file's warnings show |
 | #31 | `run_twice.cmake` and `compare_run.cmake` found no files when given relative paths | `cmake_path(ABSOLUTE_PATH … BASE_DIRECTORY WORKDIR NORMALIZE)` on every path input |
 | #19 | The scenario parser accepted duplicate JSON keys, whose value nlohmann/json leaves unspecified | Milestone 2.1: a parser callback rejects any repeated key within one object |
 
@@ -158,6 +161,8 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-11-30: branch `fix/export-test-warning` (#39): `--clean-first` builds in all presets print no warnings; 10/10 CTest tests.
 
 - 2026-11-30: branch `replay/heartbeat` (#37): 10/10 CTest tests in all presets; no-op `announce` mutation caught.
 
