@@ -37,9 +37,11 @@ Milestone 2: fault scenarios. Milestone 1 (timed replay) is complete.
 | Milestone 1.9: determinism test, two runs byte-identical including the manifest (#27) | VERIFIED | `canonical_determinism` passes in all presets (10/10 tests); a different commit in the second run made it fail on `manifest.json` |
 | **Milestone 1 complete** | VERIFIED | Every brief §6 milestone 1 acceptance item has a passing CTest test: deterministic scheduler with tie tests, scenario file, timed trace and interval metrics, the hand-calculated 3 ms / 12 ms case, and byte-identical repeated runs |
 
+| Milestone 2.1: reject duplicate JSON keys in scenario files (#19) | VERIFIED | Duplicates at the top level, in `input` and in `faults[0]` are rejected; the same key in different objects is accepted; disabling the check made `scenario_tests` fail |
+
 ## In progress
 
-- Nothing open. Next is milestone 2 (fault scenarios). Do #19 (duplicate JSON keys) before the first fault scenario.
+- Nothing open. Next is milestone 2.2.
 
 ## Open verification items
 
@@ -47,9 +49,12 @@ Milestone 2: fault scenarios. Milestone 1 (timed replay) is complete.
 
 ## Next
 
-Milestone 1, remaining issues, one per reviewable unit:
+Milestone 2 (fault scenarios), one issue per reviewable unit:
 
-9. Determinism test: run the scenario twice and byte-compare the outputs
+2. Naive policy: skip and count mutations it cannot apply (fixes #4)
+3. Fault types (delay, duplicate, reorder, burst loss) and seeded generation, written as an explicit delivery-schedule file before any consumer runs; every policy gets the identical schedule (checked by hash)
+4. Heartbeat carrying the next expected sequence
+5. The five named scenarios from the brief (harmless duplicate, self-healing reordering, lost best-bid cancel, lost deep-book update, undetectable final loss), with expected outcomes written in the test before the first run
 
 ## Known bugs
 
@@ -58,7 +63,6 @@ Milestone 1, remaining issues, one per reviewable unit:
 | #1 | `Receiver` silently drops out-of-order events when its 4,096-entry buffer is full; the consumer then stays withheld with no visible cause | Milestone 3 |
 | #4 | The naive consumer's `Book::apply` throws on execute or cancel of an order it never saw | Milestone 2 |
 | #5 | `Receiver::restore` throws on a snapshot older than `applied`; overlapping repairs need it ignored and counted | Milestone 3 |
-| #19 | The scenario parser does not reject duplicate JSON keys; nlohmann/json's `parse()` docs do not say how duplicates are handled | Before milestone 2 fault scenarios |
 
 Fixed:
 
@@ -66,6 +70,7 @@ Fixed:
 |---|---|---|
 | #3 | The seeded test workload depended on `std::shuffle`'s implementation-defined draw count | Milestone 1.3: `ravel::SplitMix64` and `ravel::shuffle` (#12) |
 | #2 | `Book` keyed orders by ID and ignored FIFO order within a price level | Milestone 1.4: per-level FIFO ladders and queue-order equality (#14) |
+| #19 | The scenario parser accepted duplicate JSON keys, whose value nlohmann/json leaves unspecified | Milestone 2.1: a parser callback rejects any repeated key within one object |
 
 ## Verified facts
 
@@ -90,6 +95,8 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | nlohmann/json FetchContent: `FetchContent_Declare(json URL …/v3.12.0/json.tar.xz)`, `FetchContent_MakeAvailable(json)`, link `nlohmann_json::nlohmann_json`; the archive has no tests, so they are not built | https://json.nlohmann.me/integration/cmake/ |
 | `FetchContent_MakeAvailable` added in 3.14; the `SYSTEM` keyword in 3.25; `EXCLUDE_FROM_ALL` in 3.28 | https://cmake.org/cmake/help/latest/module/FetchContent.html |
 | `json::parse` throws `json::parse_error` on invalid input; comments are rejected unless `ignore_comments` is set. The page does not say how duplicate keys are handled | https://json.nlohmann.me/api/basic_json/parse/ |
+| With repeated object keys, which value nlohmann/json keeps is unspecified | https://json.nlohmann.me/api/basic_json/object_t/ |
+| Parser callback: `bool(int depth, parse_event_t event, basic_json& parsed)`; events `object_start`, `object_end`, `array_start`, `array_end`, `key`, `value`; for `key`, `parsed` is the decoded name, with one event per occurrence; an exception thrown in the callback propagates out of `parse()` | https://json.nlohmann.me/api/basic_json/parser_callback_t/, https://json.nlohmann.me/features/parsing/parser_callbacks/ |
 | `is_number_integer()` is true for signed and unsigned integers and false for floats; `is_number_unsigned()` is true only for unsigned; `get<int64_t>()` on a float truncates and does not check range | https://json.nlohmann.me/api/basic_json/is_number_integer/, https://json.nlohmann.me/api/basic_json/get/ |
 
 ## Decisions

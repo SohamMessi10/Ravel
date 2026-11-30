@@ -4,7 +4,9 @@
 #include <fstream>
 #include <initializer_list>
 #include <limits>
+#include <set>
 #include <sstream>
+#include <vector>
 
 namespace ravel {
 namespace {
@@ -81,9 +83,24 @@ Policy parse_policy(const json& v, const std::string& where) {
 }
 
 Scenario parse_scenario(std::string_view json_text) {
+    // nlohmann/json leaves the value of a repeated key unspecified, so a duplicate key
+    // anywhere is an error. The callback sees one key event per occurrence, and a set of
+    // keys is kept for each object currently open.
+    std::vector<std::set<std::string>> open_objects;
+    const json::parser_callback_t reject_duplicates = [&](int, json::parse_event_t event, json& parsed) {
+        if (event == json::parse_event_t::object_start) {
+            open_objects.emplace_back();
+        } else if (event == json::parse_event_t::object_end) {
+            open_objects.pop_back();
+        } else if (event == json::parse_event_t::key) {
+            const auto key = parsed.get<std::string>();
+            if (!open_objects.back().insert(key).second) fail("json", "duplicate key '" + key + "'");
+        }
+        return true;
+    };
     json root;
     try {
-        root = json::parse(json_text);
+        root = json::parse(json_text, reject_duplicates);
     } catch (const json::parse_error& e) {
         fail("json", e.what());
     }
