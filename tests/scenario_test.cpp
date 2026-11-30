@@ -93,6 +93,22 @@ int main() try {
     CHECK(rejects_text("{", "scenario: json:"));
     CHECK(rejects_text(R"({"schema_version": 1,})", "scenario: json:"));
     CHECK(rejects_text("// comment\n{}", "scenario: json:"));
+    // Duplicate keys at any level are rejected (issue #19); the same key in different objects is fine.
+    {
+        const std::string text = valid().dump();
+        auto with = [&](const std::string& needle, const std::string& replacement) {
+            std::string t = text;
+            const auto at = t.find(needle);
+            CHECK(at != std::string::npos);
+            return t.replace(at, needle.size(), replacement);
+        };
+        CHECK(rejects_text(with("{", R"({"seed":1,)"), "duplicate key 'seed'"));
+        CHECK(rejects_text(with(R"("input":{)", R"("input":{"path":"x",)"), "duplicate key 'path'"));
+        CHECK(rejects_text(with(R"("faults":[{)", R"("faults":[{"seq":7,)"), "duplicate key 'seq'"));
+        json two = valid();
+        two["faults"].push_back({{"type", "drop"}, {"seq", 7}});
+        CHECK(parse_scenario(two.dump()).faults.size() == 2);
+    }
     // Faults may be empty (control runs).
     {
         json j = valid();
