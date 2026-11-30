@@ -171,10 +171,13 @@ public:
             if (!inserted && !(it->second==e)) throw std::logic_error("conflicting sequence");
         }
     }
-    void restore(const Snapshot& snap) {
-        if (snap.seq<applied) throw std::invalid_argument("obsolete snapshot");
+    // A snapshot older than what is already applied is stale: it is ignored and false is returned,
+    // which is normal when a gap heals by itself before a requested snapshot arrives.
+    bool restore(const Snapshot& snap) {
+        if (snap.seq<applied) return false;
         book=snap.book; applied=snap.seq; high_=std::max(high_,applied);
         pending_.erase(pending_.begin(),pending_.upper_bound(applied)); drain();
+        return true;
     }
 };
 }

@@ -19,7 +19,7 @@ int main() try {
     Book at3=rx.book;rx.receive(fills[1]);rx.receive(cancel);CHECK(!rx.fresh());
     at3.apply(fills[0]);rx.restore({4,at3});CHECK(!rx.fresh() && rx.applied==5);
     rx.receive(fills[2]);CHECK(rx.fresh() && rx.book==truth && rx.applied==7);
-    try{rx.restore({2,{}});CHECK(false);}catch(const std::invalid_argument&){}
+    CHECK(!rx.restore({2,{}}) && rx.applied==7 && rx.book==truth); // stale snapshot ignored (#5)
 
     // Source time: carried on every event, never decreasing, and a rejected call changes nothing.
     {

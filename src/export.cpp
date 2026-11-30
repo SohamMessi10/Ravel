@@ -49,6 +49,7 @@ const char* to_string(GapOutcome o) {
     case GapOutcome::undetected_at_end: return "UNDETECTED_AT_END";
     case GapOutcome::unresolved_at_end: return "UNRESOLVED_AT_END";
     case GapOutcome::not_acted_on: return "NOT_ACTED_ON";
+    case GapOutcome::no_gap: return "NO_GAP";
     }
     return "?";
 }
@@ -72,9 +73,11 @@ json summary_body(const Summary& s) {
     j["reconstruction_failures"] = s.reconstruction_failures;
     j["unprocessed_items"] = s.unprocessed_items;
     j["rejected_mutations"] = s.rejected_mutations;
+    j["stale_snapshots"] = s.stale_snapshots;
     json gaps = json::array();
     for (const GapReport& g : s.gaps) {
-        gaps.push_back({{"seq", g.seq}, {"source_time_ns", g.source_time}, {"wrong_ns", opt_json(g.wrong)},
+        gaps.push_back({{"seq", g.seq}, {"source_time_ns", g.source_time}, {"lost", g.lost},
+                        {"wrong_ns", opt_json(g.wrong)},
                         {"detected_ns", opt_json(g.detected)}, {"trusted_ns", opt_json(g.trusted)},
                         {"detection_delay_ns", g.detected ? json(*g.detected - g.source_time) : json(nullptr)},
                         {"recovery_time_ns", g.detected && g.trusted ? json(*g.trusted - *g.detected) : json(nullptr)},

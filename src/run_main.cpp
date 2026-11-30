@@ -33,9 +33,13 @@ int main(int argc, char** argv) try {
     control_sc.faults.clear();
     const BuildInfo build{argv[3], build::compiler, build::build_type, build::flags};
 
+    // The delivery schedule is built once, before any consumer runs, so every policy receives
+    // the identical schedule (its hash is recorded in each manifest).
+    const std::vector<Delivery> schedule = build_deliveries(tape, sc);
+    const std::vector<Delivery> control_schedule = build_deliveries(tape, control_sc);
     for (Policy policy : sc.policies) {
-        const RunResult run = run_replay(tape, sc, policy);
-        const RunResult control = run_replay(tape, control_sc, policy);
+        const RunResult run = run_replay(tape, schedule, sc, policy);
+        const RunResult control = run_replay(tape, control_schedule, control_sc, policy);
         const std::filesystem::path dir = std::filesystem::path(argv[2]) / sc.name / to_string(policy);
         std::filesystem::create_directories(dir);
         const std::string deliveries = deliveries_csv(run.deliveries);

@@ -1,6 +1,10 @@
 #include "replay.hpp"
 #include <algorithm>
+#include <map>
+#include <set>
 #include <stdexcept>
+#include <string>
+#include <tuple>
 #include <utility>
 
 namespace ravel {
@@ -46,16 +50,30 @@ void summarize(const std::vector<Event>& tape, const std::vector<Delivery>& deli
             sum.spread_defined_mismatch_ns += len;
         }
     }
+    // Sequences a fault can leave missing: dropped ones, and late ones (delayed, or the first of a
+    // reordered pair). Duplicates never leave a sequence missing.
+    std::set<Seq> affected;
     for (const Fault& f : sc.faults) {
-        GapReport g{f.seq, tape[f.seq - 1].time, {}, {}, {}, GapOutcome::undetected_at_end};
+        if (f.type == FaultType::burst_drop)
+            for (Seq s = f.seq; s < f.seq + f.count; ++s) affected.insert(s);
+        else if (f.type != FaultType::duplicate)
+            affected.insert(f.seq);
+    }
+    for (const Seq s : affected) {
+        std::optional<Time> arrival;  // first arrival of s itself, if any
         for (const Delivery& d : deliveries)
-            if (d.seq > f.seq && d.time < end && (!g.detected || d.time < *g.detected)) g.detected = d.time;
+            if (d.seq == s && (!arrival || d.time < *arrival)) arrival = d.time;
+        GapReport g{s, tape[s - 1].time, {}, {}, {}, !arrival, GapOutcome::undetected_at_end};
+        // Detectable once a later sequence arrives strictly before s does (SEMANTICS.md section 7).
+        for (const Delivery& d : deliveries)
+            if (d.seq > s && d.time < end && (!arrival || d.time < *arrival) && (!g.detected || d.time < *g.detected))
+                g.detected = d.time;
         // Trusted again: first settled row at or after detection that publishes with s applied.
         // The naive policy never withholds, so it is never "trusted again".
         if (g.detected && sum.policy != Policy::naive) {
             for (std::size_t i = 0; i < rows.size(); ++i) {
                 const TraceRow& r = rows[i];
-                if (length(i) > 0 && r.time >= *g.detected && r.status != Status::withheld && r.applied >= f.seq) {
+                if (length(i) > 0 && r.time >= *g.detected && r.status != Status::withheld && r.applied >= s) {
                     g.trusted = r.time;
                     break;
                 }
@@ -69,7 +87,7 @@ void summarize(const std::vector<Event>& tape, const std::vector<Delivery>& deli
                 break;
             }
         }
-        if (!g.detected) g.outcome = GapOutcome::undetected_at_end;
+        if (!g.detected) g.outcome = g.lost ? GapOutcome::undetected_at_end : GapOutcome::no_gap;
         else if (sum.policy == Policy::naive) g.outcome = GapOutcome::not_acted_on;
         else g.outcome = g.trusted ? GapOutcome::resolved : GapOutcome::unresolved_at_end;
         sum.gaps.push_back(g);
@@ -78,27 +96,68 @@ void summarize(const std::vector<Event>& tape, const std::vector<Delivery>& deli
 }
 
 std::vector<Delivery> build_deliveries(const std::vector<Event>& tape, const Scenario& sc) {
+    // Each sequence may be affected by at most one fault; a reorder affects N and N+1.
+    std::map<Seq, const Fault*> fault_of;
+    for (const Fault& f : sc.faults) {
+        const Seq last = f.type == FaultType::burst_drop ? f.seq + f.count - 1
+                       : f.type == FaultType::reorder    ? f.seq + 1
+                                                         : f.seq;
+        if (last > tape.size()) throw std::invalid_argument("schedule: fault refers to a sequence beyond the input");
+        for (Seq s = f.seq; s <= last; ++s)
+            if (!fault_of.emplace(s, &f).second)
+                throw std::invalid_argument("schedule: more than one fault affects sequence " + std::to_string(s));
+        if (f.type == FaultType::reorder && !(tape[f.seq - 1].time < tape[f.seq].time))
+            throw std::invalid_argument("schedule: reorder needs sequence " + std::to_string(f.seq) +
+                                        " to have an earlier source time than the next one");
+    }
     std::vector<Delivery> out;
     for (const Event& e : tape) {
-        const bool dropped = std::any_of(sc.faults.begin(), sc.faults.end(),
-                                         [&](const Fault& f) { return f.type == FaultType::drop && f.seq == e.seq; });
-        if (!dropped) out.push_back({e.seq, 1, e.time + sc.transit_latency});
+        const Time normal = e.time + sc.transit_latency;
+        const auto it = fault_of.find(e.seq);
+        if (it == fault_of.end()) {
+            out.push_back({e.seq, 1, normal});
+            continue;
+        }
+        const Fault& f = *it->second;
+        switch (f.type) {
+        case FaultType::drop:
+        case FaultType::burst_drop: break;
+        case FaultType::delay: out.push_back({e.seq, 1, normal + f.extra}); break;
+        case FaultType::duplicate:
+            out.push_back({e.seq, 1, normal});
+            out.push_back({e.seq, 2, normal + f.extra});
+            break;
+        case FaultType::reorder: {  // N and N+1 swap delivery times
+            const Seq other = e.seq == f.seq ? f.seq + 1 : f.seq;
+            out.push_back({e.seq, 1, tape[other - 1].time + sc.transit_latency});
+            break;
+        }
+        }
     }
+    // Arrival order, which is also the order the scheduler processes deliveries in.
+    std::sort(out.begin(), out.end(), [](const Delivery& a, const Delivery& b) {
+        return std::tie(a.time, a.seq, a.occurrence) < std::tie(b.time, b.seq, b.occurrence);
+    });
     return out;
 }
 
 RunResult run_replay(const std::vector<Event>& tape, const Scenario& sc, Policy policy) {
+    return run_replay(tape, build_deliveries(tape, sc), sc, policy);
+}
+
+RunResult run_replay(const std::vector<Event>& tape, const std::vector<Delivery>& schedule, const Scenario& sc,
+                     Policy policy) {
     if (sc.heartbeat_interval != 0) throw std::invalid_argument("replay: heartbeats are not implemented yet");
     if (policy == Policy::retransmit) throw std::invalid_argument("replay: the retransmit policy is not implemented yet");
     for (std::size_t i = 0; i < tape.size(); ++i) {
         if (tape[i].seq != i + 1) throw std::invalid_argument("replay: tape sequences must be 1, 2, 3, ...");
         if (i && tape[i].time < tape[i - 1].time) throw std::invalid_argument("replay: tape times must not decrease");
     }
-    for (const Fault& f : sc.faults)
-        if (f.seq > tape.size()) throw std::invalid_argument("replay: fault refers to a sequence beyond the input");
+    for (const Delivery& d : schedule)
+        if (d.seq == 0 || d.seq > tape.size()) throw std::invalid_argument("replay: delivery of an unknown sequence");
 
     RunResult out;
-    out.deliveries = build_deliveries(tape, sc);
+    out.deliveries = schedule;
     struct Item { std::size_t index = 0; std::optional<Snapshot> snapshot; };
     Scheduler<Item> queue;
     for (std::size_t i = 0; i < tape.size(); ++i)
@@ -154,9 +213,13 @@ RunResult run_replay(const std::vector<Event>& tape, const Scenario& sc, Policy 
                 action += ";snapshot_requested";
             }
         } else if (key.cls == EventClass::snapshot) {
-            receiver.restore(*item.snapshot);
             snapshot_pending = false;
-            action = "snapshot_installed";
+            if (receiver.restore(*item.snapshot)) {
+                action = "snapshot_installed";
+            } else {
+                ++sum.stale_snapshots;
+                action = "snapshot_ignored_stale";
+            }
             if (!receiver.fresh()) {
                 request_snapshot(key.time);
                 action += ";snapshot_requested";

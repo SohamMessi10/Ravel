@@ -37,13 +37,15 @@ struct TraceRow {
     bool operator==(const TraceRow&) const = default;
 };
 
-enum class GapOutcome { resolved, undetected_at_end, unresolved_at_end, not_acted_on };
+// no_gap: a late sequence arrived before any later one, so nothing was ever missing.
+enum class GapOutcome { resolved, undetected_at_end, unresolved_at_end, not_acted_on, no_gap };
 
-// The three moments for one dropped sequence (docs/SEMANTICS.md section 7).
+// The three moments for one sequence a fault dropped or delayed (docs/SEMANTICS.md section 7).
 struct GapReport {
     Seq seq;
     Time source_time;
     std::optional<Time> wrong, detected, trusted;
+    bool lost;  // true if the sequence never arrived
     GapOutcome outcome;
     bool operator==(const GapReport&) const = default;
 };
@@ -60,6 +62,7 @@ struct Summary {
     std::vector<GapReport> gaps;
     std::uint64_t reconstruction_checks = 0, reconstruction_failures = 0, unprocessed_items = 0;
     std::uint64_t rejected_mutations = 0; // naive only: delivered events its book could not apply
+    std::uint64_t stale_snapshots = 0;    // snapshots older than the applied sequence, ignored
     bool operator==(const Summary&) const = default;
 };
 
@@ -69,9 +72,14 @@ struct RunResult {
     Summary summary;
 };
 
-// The delivery schedule: every event not dropped arrives once at source time + transit latency.
+// The explicit delivery schedule, in arrival order: source time + transit latency, then the faults
+// applied (drop, burst_drop, delay, duplicate, reorder). Built once, before any consumer runs.
 std::vector<Delivery> build_deliveries(const std::vector<Event>& tape, const Scenario& scenario);
 
-// Replays the tape against one policy. Heartbeats and the retransmit policy are not implemented yet.
+// Replays the tape against one policy using the given schedule, so every policy can receive the
+// identical schedule. Heartbeats and the retransmit policy are not implemented yet.
+RunResult run_replay(const std::vector<Event>& tape, const std::vector<Delivery>& schedule,
+                     const Scenario& scenario, Policy policy);
+// Convenience: builds the schedule from the scenario first.
 RunResult run_replay(const std::vector<Event>& tape, const Scenario& scenario, Policy policy);
 }

@@ -84,6 +84,65 @@ int main() try {
         CHECK(m.gaps[0].detected == ms(3) && m.gaps[0].outcome == GapOutcome::not_acted_on);
         CHECK(run(lost_cancel, Policy::naive).rejected_mutations == 0);
     }
+    // Fault schedules: exact delivery order and copies, and refused conflicts.
+    {
+        auto seqs = [](const Scenario& s) {
+            std::vector<Seq> out;
+            for (const Delivery& d : build_deliveries(tape(), s)) out.push_back(d.seq);
+            return out;
+        };
+        CHECK(seqs(scenario({{FaultType::delay, 4, 1, ms(5)}}, 0, ms(40))) == std::vector<Seq>{1, 2, 3, 5, 4, 6});
+        CHECK(seqs(scenario({{FaultType::reorder, 1}}, 0, ms(40))) == std::vector<Seq>{2, 1, 3, 4, 5, 6});
+        CHECK(seqs(scenario({{FaultType::burst_drop, 4, 2}}, 0, ms(40))) == std::vector<Seq>{1, 2, 3, 6});
+        const auto dup = build_deliveries(tape(), scenario({{FaultType::duplicate, 3, 1, ms(2)}}, 0, ms(40)));
+        CHECK(dup.size() == 7 && dup[3] == (Delivery{3, 2, ms(5)}));
+        bool threw = false;
+        try { build_deliveries(tape(), scenario({{FaultType::drop, 4}, {FaultType::delay, 4, 1, 1}}, 0, ms(40))); }
+        catch (const std::invalid_argument&) { threw = true; }
+        CHECK(threw);
+        threw = false;
+        try { build_deliveries(tape(), scenario({{FaultType::reorder, 6}}, 0, ms(40))); }
+        catch (const std::invalid_argument&) { threw = true; }
+        CHECK(threw);
+    }
+    // A cancel delayed by 5 ms heals by itself: wrong [10, 13), withheld [13, 15), then correct.
+    // Snapshot + replay also gets its snapshot at 25 ms, which is stale by then and ignored (#5).
+    {
+        const Scenario late = scenario({{FaultType::delay, 4, 1, ms(5)}}, 0, ms(40));
+        for (Policy p : {Policy::gap_aware, Policy::snapshot_replay}) {
+            const Summary m = run(late, p);
+            CHECK(m.wrong_ns == ms(3) && m.withheld_ns == ms(2) && m.correct_ns == ms(35));
+            const GapReport& g = m.gaps.at(0);
+            CHECK(!g.lost && g.detected == ms(13) && g.trusted == ms(15) && g.outcome == GapOutcome::resolved);
+            CHECK(m.stale_snapshots == (p == Policy::snapshot_replay ? 1u : 0u));
+        }
+    }
+    // Reordering 1 and 2: gap-aware withholds [1, 2) ms; naive is wrong [1, 2) ms (bid 100 against 99).
+    {
+        const Scenario swap = scenario({{FaultType::reorder, 1}}, 0, ms(40));
+        const Summary g = run(swap, Policy::gap_aware);
+        CHECK(g.withheld_ns == ms(1) && g.wrong_ns == 0 && g.gaps.at(0).detected == ms(1) && g.gaps.at(0).trusted == ms(2));
+        CHECK(run(swap, Policy::naive).wrong_ns == ms(1));
+    }
+    // A duplicate is harmless: no gap, always correct. Naive rejects the second copy of the add.
+    {
+        const Scenario twice = scenario({{FaultType::duplicate, 3, 1, ms(2)}}, 0, ms(40));
+        const Summary n = run(twice, Policy::naive), g = run(twice, Policy::gap_aware);
+        CHECK(n.correct_ns == ms(40) && n.rejected_mutations == 1 && n.gaps.empty());
+        CHECK(g.correct_ns == ms(40) && g.gaps.empty());
+    }
+    // A late final event that nothing overtakes leaves no gap: only 1 ms of latent time.
+    {
+        const Summary m = run(scenario({{FaultType::delay, 6, 1, ms(1)}}, 0, ms(40)), Policy::gap_aware);
+        CHECK(m.gaps.at(0).outcome == GapOutcome::no_gap && m.latent_ns == ms(1) && m.withheld_ns == 0);
+    }
+    // Burst loss of 4 and 5: both detected at 15 ms by sequence 6; wrong [10, 15), withheld after.
+    {
+        const Summary m = run(scenario({{FaultType::burst_drop, 4, 2}}, 0, ms(40)), Policy::gap_aware);
+        CHECK(m.gaps.size() == 2 && m.gaps[0].detected == ms(15) && m.gaps[1].detected == ms(15));
+        CHECK(m.gaps[0].lost && m.gaps[0].outcome == GapOutcome::unresolved_at_end);
+        CHECK(m.wrong_ns == ms(5) && m.withheld_ns == ms(25));
+    }
     // No-fault controls. Zero latency: always correct. 1 ms latency: each top-of-book change
     // (1, 2, 3, 10 ms) is wrong for 1 ms and each deep change (13, 15 ms) is latent for 1 ms.
     for (Policy p : {Policy::naive, Policy::gap_aware, Policy::snapshot_replay}) {
