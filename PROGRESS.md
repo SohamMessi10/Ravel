@@ -54,9 +54,11 @@ Milestone 3: recovery policies. Milestones 1 (timed replay) and 2 (fault scenari
 | Milestone 2.5: five named fault scenarios with hand-calculated outcomes (#41) | VERIFIED | New `named_scenarios` test; 11/11 CTest tests in all presets; clean rebuilds print no warnings; never delivering a duplicate's second copy made `named_scenarios` fail at `named_scenarios_test.cpp:55` (and `replay_tests` at `replay_test.cpp:110`) |
 | **Milestone 2 complete** | VERIFIED | Every brief §6 milestone 2 item has a passing CTest test: single and burst loss, delay, duplicate, reorder, seeded generation, and the five named scenarios (`docs/SCENARIOS.md`) |
 
+| Milestone 3.1: visible buffer overflow (fixes #1) | VERIFIED | 11/11 CTest tests in all presets; clean rebuilds print no warnings; golden summaries gained only `"buffer_overflows": 0`; removing the overflow count made `replay_tests` fail at `replay_test.cpp:165` |
+
 ## In progress
 
-- Nothing open. Next is milestone 3.
+- Nothing open. Next is milestone 3.2.
 
 ## Open verification items
 
@@ -66,7 +68,6 @@ Milestone 3: recovery policies. Milestones 1 (timed replay) and 2 (fault scenari
 
 Milestone 3 (recovery policies), one issue per reviewable unit. Acceptance: verify all orders and remaining quantities after repair; exercise old snapshots, overlapping repairs, buffer overflow and end-of-run unresolved gaps.
 
-1. Buffer overflow (#1): decide and document the visible outcome, then make it counted and visible in the trace
 2. Retransmit policy: request the missing range on detection, delivered after `retransmit_delay`
 3. Overlapping repairs: a second gap while a repair is in flight, for both repair policies
 4. A milestone 3 acceptance test covering every brief item above
@@ -75,7 +76,6 @@ Milestone 3 (recovery policies), one issue per reviewable unit. Acceptance: veri
 
 | Issue | Summary | Planned fix |
 |---|---|---|
-| #1 | `Receiver` silently drops out-of-order events when its 4,096-entry buffer is full; the consumer then stays withheld with no visible cause | Milestone 3 |
 
 Fixed:
 
@@ -85,6 +85,7 @@ Fixed:
 | #2 | `Book` keyed orders by ID and ignored FIFO order within a price level | Milestone 1.4: per-level FIFO ladders and queue-order equality (#14) |
 | #4 | The naive consumer crashed on a mutation for an order it never saw | Milestone 2.2: skipped and counted as `rejected_mutations` (`SEMANTICS.md` §13) |
 | #5 | `Receiver::restore` threw on a snapshot older than `applied` | Milestone 2.3a: returns `false`, changes nothing, counted as `stale_snapshots` (`SEMANTICS.md` §13) |
+| #1 | `Receiver` silently dropped out-of-order events when its buffer was full, leaving the consumer withheld with no visible cause | Milestone 3.1: `receive` returns `Receipt::overflow`; counted as `buffer_overflows` and traced as `overflow_dropped` (`SEMANTICS.md` §13) |
 | #39 | `export_test.cpp` built with a `-Wmissing-field-initializers` warning after `Scenario::fault_rules` was added (#36) | The initializer sets `fault_rules`; verification now rebuilds with `--clean-first` so every file's warnings show |
 | #31 | `run_twice.cmake` and `compare_run.cmake` found no files when given relative paths | `cmake_path(ABSOLUTE_PATH … BASE_DIRECTORY WORKDIR NORMALIZE)` on every path input |
 | #19 | The scenario parser accepted duplicate JSON keys, whose value nlohmann/json leaves unspecified | Milestone 2.1: a parser callback rejects any repeated key within one object |
@@ -161,13 +162,15 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `canonical_determinism` (two `ravel-run` passes, every output file byte-identical, manifest included) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `canonical_golden_outputs` (`ravel-run` output byte-identical to the reviewed `fixtures/golden/` files) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `export_tests` (FNV-1a vectors; timed-command errors with line numbers; exact `trace.csv` and `deliveries.csv` text; summary run, control and effect; manifest fields) | PASS in `debug`, `release`, `asan` | Same machine |
-| CTest `replay_tests` (lost cancel under each policy; lost deep bid gives latent time; exact schedules and refused conflicts for each fault type; self-healing delay with a stale snapshot; reorder; harmless duplicate; `NO_GAP`; burst loss; exact seeded expansions and collisions; seed repeatability and sensitivity; a 25% seeded drop rate on 1,000 events; heartbeats revealing a lost final event and a lost cancel, and leaving no-fault controls unchanged; 0 ms and 1 ms no-fault controls; undetected at observation end; determinism; durations sum to the window) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `replay_tests` (lost cancel under each policy; lost deep bid gives latent time; exact schedules and refused conflicts for each fault type; self-healing delay with a stale snapshot; reorder; harmless duplicate; `NO_GAP`; burst loss; exact seeded expansions and collisions; seed repeatability and sensitivity; a 25% seeded drop rate on 1,000 events; heartbeats revealing a lost final event and a lost cancel, and leaving no-fault controls unchanged; buffer overflow needing a second snapshot; 0 ms and 1 ms no-fault controls; undetected at observation end; determinism; durations sum to the window) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `scenario_tests` (valid file plus one negative case per strictness rule, including each seeded-rule rule) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `random_tests` (splitmix64 known answers for seeds 1234567 and 0; bounded draws; shuffle) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `scheduler_tests` (exact ties across all six classes; key precedence; duplicate, backwards and empty errors; 20 seeded shuffles of 144 keys) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-11-30: branch `fix/buffer-overflow` (#1): 11/11 CTest tests in all presets with clean rebuilds and no warnings; overflow-count mutation caught.
 
 - 2026-11-30: branch `scenarios/named` (#41): 11/11 CTest tests in all presets with clean rebuilds and no warnings; duplicate mutation caught.
 
