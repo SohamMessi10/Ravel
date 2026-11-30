@@ -23,7 +23,19 @@ std::vector<Event> tape() {
 
 Scenario scenario(std::vector<Fault> faults, Time latency, Time end) {
     return {"test", "inline", 0, 0, latency, std::move(faults), {Policy::naive},
-            0, ms(12), 4096, 0, end};
+            0, ms(12), 4096, 0, end, {}};
+}
+
+// n adds at 1, 2, ..., n ms: every source time is later than the previous one.
+std::vector<Event> long_tape(Id n) {
+    Exchange ex;
+    std::vector<Event> t;
+    for (Id i = 1; i <= n; ++i) {
+        const auto events = ex.submit({i, i % 2 ? Side::buy : Side::sell, i % 2 ? Price(100) : Price(200), 1},
+                                      ms(static_cast<Time>(i)));
+        t.insert(t.end(), events.begin(), events.end());
+    }
+    return t;
 }
 
 // The four states always partition the observation window.
@@ -142,6 +154,47 @@ int main() try {
         CHECK(m.gaps.size() == 2 && m.gaps[0].detected == ms(15) && m.gaps[1].detected == ms(15));
         CHECK(m.gaps[0].lost && m.gaps[0].outcome == GapOutcome::unresolved_at_end);
         CHECK(m.wrong_ns == ms(5) && m.withheld_ns == ms(25));
+    }
+    // Seeded rules. Certain hits (per_million = 1,000,000) give exact, hand-checkable results.
+    {
+        Scenario s = scenario({{FaultType::delay, 4, 1, ms(5)}}, 0, ms(40));
+        s.fault_rules = {{FaultType::drop, 1'000'000}};
+        const Scenario e = expand_fault_rules(tape(), s);
+        CHECK(e.fault_rules.empty());
+        CHECK(e.faults == (std::vector<Fault>{{FaultType::delay, 4, 1, ms(5)}, {FaultType::drop, 1}, {FaultType::drop, 2},
+                                              {FaultType::drop, 3}, {FaultType::drop, 5}, {FaultType::drop, 6}}));
+        // Reorder pairs claim both sequences: (1,2), (3,4), (5,6). With 2 already dropped: (3,4), (5,6).
+        s.faults.clear();
+        s.fault_rules = {{FaultType::reorder, 1'000'000}};
+        CHECK(expand_fault_rules(tape(), s).faults ==
+              (std::vector<Fault>{{FaultType::reorder, 1}, {FaultType::reorder, 3}, {FaultType::reorder, 5}}));
+        s.faults = {{FaultType::drop, 2}};
+        CHECK(expand_fault_rules(tape(), s).faults ==
+              (std::vector<Fault>{{FaultType::drop, 2}, {FaultType::reorder, 3}, {FaultType::reorder, 5}}));
+        // Unexpanded rules are refused, so they can never be silently ignored.
+        bool threw = false;
+        try { build_deliveries(tape(), s); } catch (const std::invalid_argument&) { threw = true; }
+        CHECK(threw);
+        threw = false;
+        try { run_replay(tape(), {}, s, Policy::naive); } catch (const std::invalid_argument&) { threw = true; }
+        CHECK(threw);
+    }
+    // Seeded rates on 1,000 events: the same seed repeats exactly, another seed differs, and a
+    // 25% drop rule drops between 175 and 325 events (about 5 standard deviations either side of 250).
+    {
+        const std::vector<Event> t = long_tape(1000);
+        Scenario s = scenario({}, 0, ms(2000));
+        s.seed = 1;
+        s.fault_rules = {{FaultType::drop, 250'000}, {FaultType::duplicate, 500'000, ms(1)}};
+        const Scenario a = expand_fault_rules(t, s), b = expand_fault_rules(t, s);
+        CHECK(a.faults == b.faults);
+        s.seed = 2;
+        CHECK(expand_fault_rules(t, s).faults != a.faults);
+        std::size_t drops = 0;
+        for (const Fault& f : a.faults) drops += f.type == FaultType::drop;
+        CHECK(drops >= 175 && drops <= 325);
+        CHECK(a.faults.size() > drops);
+        CHECK(build_deliveries(t, a).size() == 1000 - drops + (a.faults.size() - drops));
     }
     // No-fault controls. Zero latency: always correct. 1 ms latency: each top-of-book change
     // (1, 2, 3, 10 ms) is wrong for 1 ms and each deep change (13, 15 ms) is latent for 1 ms.

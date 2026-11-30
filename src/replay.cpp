@@ -1,4 +1,5 @@
 #include "replay.hpp"
+#include "random.hpp"
 #include <algorithm>
 #include <map>
 #include <set>
@@ -95,7 +96,33 @@ void summarize(const std::vector<Event>& tape, const std::vector<Delivery>& deli
 }
 }
 
+Scenario expand_fault_rules(const std::vector<Event>& tape, Scenario sc) {
+    const Seq n = tape.size();
+    std::set<Seq> claimed;
+    for (const Fault& f : sc.faults) {
+        const Seq last = f.type == FaultType::burst_drop ? f.seq + f.count - 1
+                       : f.type == FaultType::reorder    ? f.seq + 1
+                                                         : f.seq;
+        for (Seq s = f.seq; s <= std::min(last, n); ++s) claimed.insert(s);
+    }
+    SplitMix64 rng(sc.seed);
+    for (Seq s = 1; s <= n; ++s)
+        for (const FaultRule& r : sc.fault_rules) {
+            const bool hit = rng.below(1'000'000) < r.per_million;
+            if (!hit || claimed.count(s)) continue;
+            if (r.type == FaultType::reorder) {
+                if (s == n || claimed.count(s + 1) || !(tape[s - 1].time < tape[s].time)) continue;
+                claimed.insert(s + 1);
+            }
+            claimed.insert(s);
+            sc.faults.push_back({r.type, s, 1, r.extra});
+        }
+    sc.fault_rules.clear();
+    return sc;
+}
+
 std::vector<Delivery> build_deliveries(const std::vector<Event>& tape, const Scenario& sc) {
+    if (!sc.fault_rules.empty()) throw std::invalid_argument("schedule: expand the seeded fault rules first");
     // Each sequence may be affected by at most one fault; a reorder affects N and N+1.
     std::map<Seq, const Fault*> fault_of;
     for (const Fault& f : sc.faults) {
@@ -147,6 +174,7 @@ RunResult run_replay(const std::vector<Event>& tape, const Scenario& sc, Policy 
 
 RunResult run_replay(const std::vector<Event>& tape, const std::vector<Delivery>& schedule, const Scenario& sc,
                      Policy policy) {
+    if (!sc.fault_rules.empty()) throw std::invalid_argument("replay: expand the seeded fault rules first");
     if (sc.heartbeat_interval != 0) throw std::invalid_argument("replay: heartbeats are not implemented yet");
     if (policy == Policy::retransmit) throw std::invalid_argument("replay: the retransmit policy is not implemented yet");
     for (std::size_t i = 0; i < tape.size(); ++i) {
