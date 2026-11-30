@@ -6,7 +6,7 @@ Status words: **VERIFIED** (command output proves it), **IMPLEMENTED** (written,
 
 ## Phase
 
-Milestone 2: fault scenarios. Milestone 1 (timed replay) is complete.
+Milestone 3: recovery policies. Milestones 1 (timed replay) and 2 (fault scenarios) are complete.
 
 ## Completed
 
@@ -51,9 +51,12 @@ Milestone 2: fault scenarios. Milestone 1 (timed replay) is complete.
 
 | Fix #39: `export_test.cpp` initializes `Scenario::fault_rules` | VERIFIED | Clean rebuilds (`--clean-first`) in all three presets print no warnings; 10/10 CTest tests in all presets |
 
+| Milestone 2.5: five named fault scenarios with hand-calculated outcomes (#41) | VERIFIED | New `named_scenarios` test; 11/11 CTest tests in all presets; clean rebuilds print no warnings; never delivering a duplicate's second copy made `named_scenarios` fail at `named_scenarios_test.cpp:55` (and `replay_tests` at `replay_test.cpp:110`) |
+| **Milestone 2 complete** | VERIFIED | Every brief §6 milestone 2 item has a passing CTest test: single and burst loss, delay, duplicate, reorder, seeded generation, and the five named scenarios (`docs/SCENARIOS.md`) |
+
 ## In progress
 
-- Nothing open. Next is milestone 2.5.
+- Nothing open. Next is milestone 3.
 
 ## Open verification items
 
@@ -61,9 +64,12 @@ Milestone 2: fault scenarios. Milestone 1 (timed replay) is complete.
 
 ## Next
 
-Milestone 2 (fault scenarios), one issue per reviewable unit:
+Milestone 3 (recovery policies), one issue per reviewable unit. Acceptance: verify all orders and remaining quantities after repair; exercise old snapshots, overlapping repairs, buffer overflow and end-of-run unresolved gaps.
 
-5. The five named scenarios from the brief (harmless duplicate, self-healing reordering, lost best-bid cancel, lost deep-book update, undetectable final loss), with expected outcomes written in the test before the first run
+1. Buffer overflow (#1): decide and document the visible outcome, then make it counted and visible in the trace
+2. Retransmit policy: request the missing range on detection, delivered after `retransmit_delay`
+3. Overlapping repairs: a second gap while a repair is in flight, for both repair policies
+4. A milestone 3 acceptance test covering every brief item above
 
 ## Known bugs
 
@@ -151,6 +157,7 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 |---|---|---|
 | CTest `engine_tests` (matcher oracle, 10,000 submissions from `SplitMix64(42)` with FIFO ladders checked after each; source time; 64-bit prices; FIFO equality; receiver cases; 1,000 shuffled duplicate deliveries) | PASS in `debug`, `release`, `asan` | Apple M3, Apple clang 17.0.0, macOS (Darwin 24.5.0), CMake 4.5.0 |
 | CTest `canonical_tests` (every number in `docs/HAND_CHECK.md`, for each policy and the control) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `named_scenarios` (the five brief scenarios: hand-calculated durations, gap moments and outcomes for every policy; every control correct) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `canonical_determinism` (two `ravel-run` passes, every output file byte-identical, manifest included) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `canonical_golden_outputs` (`ravel-run` output byte-identical to the reviewed `fixtures/golden/` files) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `export_tests` (FNV-1a vectors; timed-command errors with line numbers; exact `trace.csv` and `deliveries.csv` text; summary run, control and effect; manifest fields) | PASS in `debug`, `release`, `asan` | Same machine |
@@ -161,6 +168,8 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-11-30: branch `scenarios/named` (#41): 11/11 CTest tests in all presets with clean rebuilds and no warnings; duplicate mutation caught.
 
 - 2026-11-30: branch `fix/export-test-warning` (#39): `--clean-first` builds in all presets print no warnings; 10/10 CTest tests.
 
