@@ -59,6 +59,7 @@ struct Summary {
     Time spread_defined_mismatch_ns = 0; // exactly one of consumer and reference spread is defined
     std::vector<GapReport> gaps;
     std::uint64_t reconstruction_checks = 0, reconstruction_failures = 0, unprocessed_items = 0;
+    std::uint64_t rejected_mutations = 0; // naive only: delivered events its book could not apply
     bool operator==(const Summary&) const = default;
 };
 

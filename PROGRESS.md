@@ -39,9 +39,11 @@ Milestone 2: fault scenarios. Milestone 1 (timed replay) is complete.
 
 | Milestone 2.1: reject duplicate JSON keys in scenario files (#19) | VERIFIED | Duplicates at the top level, in `input` and in `faults[0]` are rejected; the same key in different objects is accepted; disabling the check made `scenario_tests` fail |
 
+| Milestone 2.2: the naive policy skips and counts mutations it cannot apply (#4) | VERIFIED | Losing the add of order 2 gives 1 rejected cancel, wrong for 8 ms then correct, with no crash; golden summaries gained `rejected_mutations: 0` and nothing else; 10/10 CTest tests in all presets |
+
 ## In progress
 
-- Nothing open. Next is milestone 2.2.
+- Nothing open. Next is milestone 2.3.
 
 ## Open verification items
 
@@ -51,7 +53,6 @@ Milestone 2: fault scenarios. Milestone 1 (timed replay) is complete.
 
 Milestone 2 (fault scenarios), one issue per reviewable unit:
 
-2. Naive policy: skip and count mutations it cannot apply (fixes #4)
 3. Fault types (delay, duplicate, reorder, burst loss) and seeded generation, written as an explicit delivery-schedule file before any consumer runs; every policy gets the identical schedule (checked by hash)
 4. Heartbeat carrying the next expected sequence
 5. The five named scenarios from the brief (harmless duplicate, self-healing reordering, lost best-bid cancel, lost deep-book update, undetectable final loss), with expected outcomes written in the test before the first run
@@ -61,7 +62,6 @@ Milestone 2 (fault scenarios), one issue per reviewable unit:
 | Issue | Summary | Planned fix |
 |---|---|---|
 | #1 | `Receiver` silently drops out-of-order events when its 4,096-entry buffer is full; the consumer then stays withheld with no visible cause | Milestone 3 |
-| #4 | The naive consumer's `Book::apply` throws on execute or cancel of an order it never saw | Milestone 2 |
 | #5 | `Receiver::restore` throws on a snapshot older than `applied`; overlapping repairs need it ignored and counted | Milestone 3 |
 
 Fixed:
@@ -70,6 +70,7 @@ Fixed:
 |---|---|---|
 | #3 | The seeded test workload depended on `std::shuffle`'s implementation-defined draw count | Milestone 1.3: `ravel::SplitMix64` and `ravel::shuffle` (#12) |
 | #2 | `Book` keyed orders by ID and ignored FIFO order within a price level | Milestone 1.4: per-level FIFO ladders and queue-order equality (#14) |
+| #4 | The naive consumer crashed on a mutation for an order it never saw | Milestone 2.2: skipped and counted as `rejected_mutations` (`SEMANTICS.md` §13) |
 | #19 | The scenario parser accepted duplicate JSON keys, whose value nlohmann/json leaves unspecified | Milestone 2.1: a parser callback rejects any repeated key within one object |
 
 ## Verified facts

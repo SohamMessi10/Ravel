@@ -133,9 +133,16 @@ RunResult run_replay(const std::vector<Event>& tape, const Scenario& sc, Policy 
             source_seq = tape[item.index].seq;
             action = "source";
         } else if (key.cls == EventClass::delivery && !gap_aware) {
-            naive.apply(tape[item.index]);
+            // A mutation that does not fit the naive book is skipped and counted (SEMANTICS.md section 13).
+            // Book::apply validates before changing anything, so a rejected event leaves the book as it was.
+            try {
+                naive.apply(tape[item.index]);
+                action = "applied";
+            } catch (const std::logic_error&) {
+                ++sum.rejected_mutations;
+                action = "rejected";
+            }
             naive_high = std::max(naive_high, tape[item.index].seq);
-            action = "applied";
         } else if (key.cls == EventClass::delivery) {
             const Seq before = receiver.applied;
             const Event& e = tape[item.index];
