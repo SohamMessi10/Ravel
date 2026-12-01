@@ -197,7 +197,8 @@ RunResult run_replay(const std::vector<Event>& tape, const Scenario& sc, Policy 
 RunResult run_replay(const std::vector<Event>& tape, const std::vector<Delivery>& schedule, const Scenario& sc,
                      Policy policy) {
     if (!sc.fault_rules.empty()) throw std::invalid_argument("replay: expand the seeded fault rules first");
-    if (policy == Policy::retransmit) throw std::invalid_argument("replay: the retransmit policy is not implemented yet");
+    if (policy == Policy::retransmit && sc.retransmit_delay < 1)
+        throw std::invalid_argument("replay: the retransmit policy needs retransmit_delay_ns >= 1");
     for (std::size_t i = 0; i < tape.size(); ++i) {
         if (tape[i].seq != i + 1) throw std::invalid_argument("replay: tape sequences must be 1, 2, 3, ...");
         if (i && tape[i].time < tape[i - 1].time) throw std::invalid_argument("replay: tape times must not decrease");
@@ -235,6 +236,21 @@ RunResult run_replay(const std::vector<Event>& tape, const std::vector<Delivery>
         queue.schedule({now + sc.snapshot_delay, EventClass::snapshot, source_seq, snapshots},
                        {0, Snapshot{source_seq, reference}});
     };
+    // Retransmit: request every sequence in (A, H] that is neither buffered nor already requested.
+    // Each arrives as a retransmission after the retransmit delay (SEMANTICS.md section 13).
+    std::set<Seq> outstanding;
+    std::map<Seq, std::uint32_t> requests_of;
+    auto request_missing = [&](Time now) {
+        bool any = false;
+        for (Seq s = receiver.applied + 1; s <= receiver.observed(); ++s) {
+            if (receiver.buffered(s) || outstanding.count(s)) continue;
+            outstanding.insert(s);
+            queue.schedule({now + sc.retransmit_delay, EventClass::retransmission, s, ++requests_of[s]}, {s - 1, {}});
+            ++sum.retransmit_requests;
+            any = true;
+        }
+        return any;
+    };
 
     while (!queue.empty() && queue.next_key().time < sc.observation_end) {
         auto [key, item] = queue.pop();
@@ -269,6 +285,18 @@ RunResult run_replay(const std::vector<Event>& tape, const std::vector<Delivery>
                 request_snapshot(key.time);
                 action += ";snapshot_requested";
             }
+            if (!receiver.fresh() && policy == Policy::retransmit && request_missing(key.time))
+                action += ";retransmit_requested";
+        } else if (key.cls == EventClass::retransmission) {
+            outstanding.erase(key.seq);
+            const Seq before = receiver.applied;
+            const Receipt receipt = receiver.receive(tape[item.index]);
+            action = receipt == Receipt::overflow      ? "retransmission_overflow_dropped"
+                   : receiver.applied > before         ? "retransmission_applied"
+                   : receipt == Receipt::duplicate     ? "retransmission_duplicate"
+                                                       : "retransmission_buffered";
+            if (receipt == Receipt::overflow) ++sum.buffer_overflows;
+            if (!receiver.fresh() && request_missing(key.time)) action += ";retransmit_requested";
         } else if (key.cls == EventClass::snapshot) {
             snapshot_pending = false;
             if (receiver.restore(*item.snapshot)) {
@@ -291,6 +319,8 @@ RunResult run_replay(const std::vector<Event>& tape, const std::vector<Delivery>
                     request_snapshot(key.time);
                     action += ";snapshot_requested";
                 }
+                if (!receiver.fresh() && policy == Policy::retransmit && request_missing(key.time))
+                    action += ";retransmit_requested";
             }
         } else {
             throw std::logic_error("replay: unexpected event class");

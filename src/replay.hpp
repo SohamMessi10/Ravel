@@ -64,6 +64,7 @@ struct Summary {
     std::uint64_t rejected_mutations = 0; // naive only: delivered events its book could not apply
     std::uint64_t stale_snapshots = 0;    // snapshots older than the applied sequence, ignored
     std::uint64_t buffer_overflows = 0;   // out-of-order deliveries dropped because the buffer was full
+    std::uint64_t retransmit_requests = 0; // retransmit only: sequences requested (one per request)
     bool operator==(const Summary&) const = default;
 };
 
@@ -86,7 +87,7 @@ std::vector<Delivery> build_deliveries(const std::vector<Event>& tape, const Sce
 
 // Replays the tape against one policy using the given schedule, so every policy can receive the
 // identical schedule. Heartbeats (scenario.heartbeat_interval > 0) are generated
-// from the tape. The retransmit policy is not implemented yet.
+// from the tape. The retransmit policy needs scenario.retransmit_delay >= 1.
 RunResult run_replay(const std::vector<Event>& tape, const std::vector<Delivery>& schedule,
                      const Scenario& scenario, Policy policy);
 // Convenience: builds the schedule from the scenario first.
