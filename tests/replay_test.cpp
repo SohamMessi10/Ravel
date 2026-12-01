@@ -264,6 +264,50 @@ int main() try {
         CHECK(m.wrong_ns == ms(3) && m.withheld_ns == ms(7) && m.correct_ns == ms(30));
         CHECK(m.gaps.at(0).trusted == ms(20));
     }
+    // Overlapping repairs: sequences 2 (bid 100, 2 ms) and 4 (its cancel, 10 ms) both lost.
+    // Sequence 3 reveals 2 at 3 ms; 5 reveals 4 at 13 ms, while the first repair is still in flight.
+    {
+        const Scenario two = scenario({{FaultType::drop, 2}, {FaultType::drop, 4}}, 0, ms(40));
+        // Snapshot + replay: the first snapshot (taken at 3 ms, covers 1-3) arrives at 15 ms. It is older
+        // than the buffered 5 and 6 and cannot fill 4, so a second one (taken at 15 ms, covers 1-6)
+        // installs at 27 ms. Wrong [2, 3), withheld [3, 27).
+        {
+            const RunResult r = run_replay(tape(), two, Policy::snapshot_replay);
+            const Summary m = run(two, Policy::snapshot_replay);
+            CHECK(m.wrong_ns == ms(1) && m.withheld_ns == ms(24) && m.correct_ns == ms(15));
+            CHECK(m.gaps.size() == 2 && m.gaps[0].detected == ms(3) && m.gaps[1].detected == ms(13));
+            CHECK(m.gaps[0].trusted == ms(27) && m.gaps[1].trusted == ms(27) && !m.gaps[1].wrong);
+            CHECK(m.reconstruction_checks == 1 && m.stale_snapshots == 0);
+            std::size_t installs = 0;
+            for (const TraceRow& row : r.trace)
+                if (row.cls == EventClass::snapshot) {
+                    ++installs;
+                    CHECK(row.action == (installs == 1 ? "snapshot_installed;snapshot_requested" : "snapshot_installed"));
+                    CHECK(row.applied == (installs == 1 ? 3u : 6u));
+                }
+            CHECK(installs == 2);
+        }
+        // Retransmit, 12 ms delay: 2 is requested at 3 ms and 4 at 13 ms. 2 arrives at 15 ms (2 and 3
+        // apply, 4 still missing), 4 at 25 ms (4-6 apply). Wrong [2, 3), withheld [3, 25).
+        {
+            Scenario s = two;
+            s.retransmit_delay = ms(12);
+            const Summary m = run(s, Policy::retransmit);
+            CHECK(m.retransmit_requests == 2 && m.wrong_ns == ms(1) && m.withheld_ns == ms(22) && m.correct_ns == ms(17));
+            CHECK(m.gaps[0].trusted == ms(25) && m.gaps[1].trusted == ms(25) && m.reconstruction_checks == 1);
+        }
+    }
+    // A late original overtakes its own retransmission: 4 is delayed to 15 ms and requested at 13 ms with
+    // a 12 ms delay. 4-6 apply at 15 ms; the retransmission at 25 ms is an ignored duplicate.
+    {
+        Scenario s = scenario({{FaultType::delay, 4, 1, ms(5)}}, 0, ms(40));
+        s.retransmit_delay = ms(12);
+        const Summary m = run(s, Policy::retransmit);
+        CHECK(m.wrong_ns == ms(3) && m.withheld_ns == ms(2) && m.retransmit_requests == 1);
+        const RunResult r = run_replay(tape(), s, Policy::retransmit);
+        CHECK(r.trace.back().time == ms(25) && r.trace.back().action == "retransmission_duplicate");
+        CHECK(r.trace.back().state == State::correct);
+    }
     // Heartbeats every 5 ms (sent at 5, 10, ..., 35 ms) announce the next sequence (SEMANTICS.md section 9).
     // Lost final event (sequence 6, deep ask at 15 ms): without heartbeats it is never detected; with them
     // the 15 ms heartbeat reveals it. Gap-aware withholds [15, 40); snapshot + replay asks at 15 ms and
