@@ -6,7 +6,7 @@ Status words: **VERIFIED** (command output proves it), **IMPLEMENTED** (written,
 
 ## Phase
 
-Milestone 3: recovery policies. Milestones 1 (timed replay) and 2 (fault scenarios) are complete.
+Milestone 4: historical adapter. Milestones 1 (timed replay), 2 (fault scenarios) and 3 (recovery policies) are complete.
 
 ## Completed
 
@@ -62,9 +62,12 @@ Milestone 3: recovery policies. Milestones 1 (timed replay) and 2 (fault scenari
 
 | Milestone 3.4a: retransmit in the canonical experiment (#48) | VERIFIED | Retransmit (4 ms delay) is wrong for 3 ms and withheld for 4 ms, trusted at 17 ms, against 12 ms withheld for snapshot + replay; the new golden `retransmit/` summary and trace row match `docs/HAND_CHECK.md`; the other golden directories are unchanged; 11/11 CTest tests in all presets with clean rebuilds and no warnings; delaying every retransmission by 1 ns failed `replay_tests`, `canonical_tests` and the golden test |
 
+| Milestone 3.4b: milestone 3 acceptance test for all four policies (#50) | VERIFIED | New `recovery_acceptance` test; 12/12 CTest tests in all presets with clean rebuilds and no warnings; every hand-calculated timeline passed first time; installing stale snapshots made `recovery_acceptance` fail at `recovery_acceptance_test.cpp:74` (and three other suites) |
+| **Milestone 3 complete** | VERIFIED | Every brief §6 milestone 3 item has a passing CTest test: four policies compared on the canonical experiment, full book equality after every repair, old snapshots and retransmissions, overlapping repairs, buffer overflow (snapshot + replay never catches up with capacity 2; retransmit does), and gaps unresolved at the end |
+
 ## In progress
 
-- Nothing open. Next is milestone 3.4b.
+- Nothing open. Next is milestone 4.
 
 ## Open verification items
 
@@ -72,9 +75,12 @@ Milestone 3: recovery policies. Milestones 1 (timed replay) and 2 (fault scenari
 
 ## Next
 
-Milestone 3 (recovery policies), one issue per reviewable unit. Acceptance: verify all orders and remaining quantities after repair; exercise old snapshots, overlapping repairs, buffer overflow and end-of-run unresolved gaps.
+Milestone 4 (historical adapter), one issue per reviewable unit. Acceptance: verify known book states or agreement with an independent decoder; count unsupported events; separate recorded from simulated fields.
 
-4. Milestone 3.4b: an acceptance test covering every brief item above (full book equality after every repair, old snapshots, overlapping repairs, buffer overflow, unresolved at end) for all four policies
+1. Read LOBSTER's official format documentation first and record the verified facts (message and orderbook file columns, event types, units) under "Verified facts"
+2. A LOBSTER message-file adapter into Ravel's event model, with unsupported event types counted, not dropped silently
+3. One small redistributable fixture (or a hand-written file in LOBSTER format, labelled as such) and its known book states checked against the LOBSTER orderbook file
+4. A larger user-supplied input path (not committed), with recorded and simulated fields labelled separately in outputs
 
 ## Known bugs
 
@@ -162,6 +168,7 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 |---|---|---|
 | CTest `engine_tests` (matcher oracle, 10,000 submissions from `SplitMix64(42)` with FIFO ladders checked after each; source time; 64-bit prices; FIFO equality; receiver cases; 1,000 shuffled duplicate deliveries) | PASS in `debug`, `release`, `asan` | Apple M3, Apple clang 17.0.0, macOS (Darwin 24.5.0), CMake 4.5.0 |
 | CTest `canonical_tests` (every number in `docs/HAND_CHECK.md`, for each of the four policies and the control) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `recovery_acceptance` (four policies against five canonical fault cases: shared rules on every run, plus hand-calculated old repairs, overlapping repairs, overflow and unresolved-at-end outcomes) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `named_scenarios` (the five brief scenarios: hand-calculated durations, gap moments and outcomes for every policy; every control correct) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `canonical_determinism` (two `ravel-run` passes, every output file byte-identical, manifest included) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `canonical_golden_outputs` (`ravel-run` output byte-identical to the reviewed `fixtures/golden/` files) | PASS in `debug`, `release`, `asan` | Same machine |
@@ -173,6 +180,8 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-12-01: branch `tests/recovery-acceptance` (#50): 12/12 CTest tests in all presets with clean rebuilds and no warnings; stale-snapshot mutation caught by four suites.
 
 - 2026-12-01: branch `canonical/retransmit` (#48): 11/11 CTest tests in all presets with clean rebuilds and no warnings; new golden retransmit outputs reviewed against the hand check.
 
