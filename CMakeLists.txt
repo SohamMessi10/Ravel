@@ -60,6 +60,8 @@ add_executable(canonical-test tests/canonical_test.cpp)
 target_link_libraries(canonical-test PRIVATE ravel-io ravel-replay ravel-scenario)
 add_executable(named-scenarios-test tests/named_scenarios_test.cpp)
 target_link_libraries(named-scenarios-test PRIVATE ravel-io ravel-replay ravel-scenario)
+add_executable(recovery-acceptance-test tests/recovery_acceptance_test.cpp)
+target_link_libraries(recovery-acceptance-test PRIVATE ravel-io ravel-replay ravel-scenario)
 add_executable(export-test tests/export_test.cpp)
 target_link_libraries(export-test PRIVATE ravel-io ravel-replay nlohmann_json::nlohmann_json)
 
@@ -72,6 +74,7 @@ add_test(NAME replay_tests COMMAND replay-test)
 add_test(NAME export_tests COMMAND export-test)
 add_test(NAME canonical_tests COMMAND canonical-test ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME named_scenarios COMMAND named-scenarios-test ${CMAKE_CURRENT_SOURCE_DIR})
+add_test(NAME recovery_acceptance COMMAND recovery-acceptance-test ${CMAKE_CURRENT_SOURCE_DIR})
 
 # The canonical run's outputs must stay byte-identical to the reviewed golden copies.
 add_test(NAME canonical_golden_outputs
