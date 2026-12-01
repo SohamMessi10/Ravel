@@ -43,6 +43,18 @@ int main(int argc, char** argv) try {
         CHECK(m.wrong_ns == 3 * ms && m.withheld_ns == 37 * ms && m.correct_ns == 10 * ms);
         CHECK(m.gaps.at(0).outcome == GapOutcome::unresolved_at_end);
     }
+    {
+        const RunResult r = run_replay(tape, sc, Policy::retransmit);
+        const Summary& m = r.summary;
+        CHECK(m.wrong_ns == 3 * ms && m.withheld_ns == 4 * ms && m.correct_ns == 43 * ms && m.latent_ns == 0);
+        CHECK(m.retransmit_requests == 1 && m.reconstruction_checks == 1 && m.reconstruction_failures == 0);
+        const GapReport& g = m.gaps.at(0);
+        CHECK(g.detected == 13 * ms && g.trusted == 17 * ms && g.outcome == GapOutcome::resolved);
+        const auto repair = std::find_if(r.trace.begin(), r.trace.end(),
+                                         [](const TraceRow& row) { return row.cls == EventClass::retransmission; });
+        CHECK(repair != r.trace.end() && repair->time == 17 * ms && repair->seq == 6 && repair->applied == 10);
+    }
+    CHECK(sc.policies.size() == 4 && sc.retransmit_delay == 4 * ms);
     Scenario control = sc;
     control.faults.clear();
     for (Policy p : sc.policies) CHECK(run_replay(tape, control, p).summary.correct_ns == 50 * ms);

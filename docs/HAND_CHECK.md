@@ -4,7 +4,7 @@ This is a by-hand calculation of the first timed acceptance case in `docs/BRIEF.
 
 - Scenario: `scenarios/canonical_lost_cancel.json`
 - Input: `fixtures/canonical.txt` (the prototype's `fixtures/session.txt` commands, with times added)
-- Transit latency 0, snapshot delay 12 ms, observation end E = 50 ms, sequence 6 dropped
+- Transit latency 0, snapshot delay 12 ms, retransmit delay 4 ms, observation end E = 50 ms, sequence 6 dropped
 
 The times below are fixture inputs, not measured market results.
 
@@ -57,6 +57,22 @@ It applies everything it receives and never withholds. It keeps the cancelled 10
 | [10, 50) | WRONG | **40 ms, until E** |
 
 The gap was detectable at 13 ms. The naive consumer did not act on it, so the outcome is `NOT_ACTED_ON` and it has no "trusted again" time.
+
+## Retransmit consumer
+
+It is identical to snapshot + replay until 13 ms. At detection it requests only sequence 6, which arrives 4 ms later.
+
+1. **15 ms:** sequence 8 arrives and is buffered.
+2. **17 ms:** sequences 9 and 10 arrive and are buffered. Then the retransmission of 6 arrives. It is processed after the deliveries at the same time, because retransmission ranks after delivery. The consumer applies 6, then the buffered 7, 8, 9 and 10 (applied 10 = observed). Its full book equals the reference after sequence 10, which is one reconstruction check. **Publication trusted again at 17 ms.**
+
+| Interval (ms) | State | Length |
+|---|---|---:|
+| [0, 10) | CORRECT | 10 ms |
+| [10, 13) | WRONG (3 against 4) | **3 ms** |
+| [13, 17) | WITHHELD | **4 ms** |
+| [17, 50) | CORRECT | 33 ms |
+
+One retransmit request; recovery time = 17 − 13 = 4 ms. Wrong time is the same as snapshot + replay, because it depends only on detection. Withheld time is the repair delay.
 
 ## Gap-aware consumer without repair
 
