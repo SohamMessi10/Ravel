@@ -60,9 +60,11 @@ Milestone 3: recovery policies. Milestones 1 (timed replay) and 2 (fault scenari
 
 | Milestone 3.3: tests for overlapping and old repairs (#46) | VERIFIED | 11/11 CTest tests in all presets; clean rebuilds print no warnings; hand-calculated timelines for two overlapping losses (snapshot + replay needs a second snapshot, trusted at 27 ms; retransmit trusted at 25 ms) and a late original overtaking its retransmission all passed first time. Re-requesting outstanding sequences was caught, but by the earlier 3.2 check (`replay_test.cpp:249`), which runs first, so the new checks' own failure was not isolated |
 
+| Milestone 3.4a: retransmit in the canonical experiment (#48) | VERIFIED | Retransmit (4 ms delay) is wrong for 3 ms and withheld for 4 ms, trusted at 17 ms, against 12 ms withheld for snapshot + replay; the new golden `retransmit/` summary and trace row match `docs/HAND_CHECK.md`; the other golden directories are unchanged; 11/11 CTest tests in all presets with clean rebuilds and no warnings; delaying every retransmission by 1 ns failed `replay_tests`, `canonical_tests` and the golden test |
+
 ## In progress
 
-- Nothing open. Next is milestone 3.4.
+- Nothing open. Next is milestone 3.4b.
 
 ## Open verification items
 
@@ -72,7 +74,7 @@ Milestone 3: recovery policies. Milestones 1 (timed replay) and 2 (fault scenari
 
 Milestone 3 (recovery policies), one issue per reviewable unit. Acceptance: verify all orders and remaining quantities after repair; exercise old snapshots, overlapping repairs, buffer overflow and end-of-run unresolved gaps.
 
-4. A milestone 3 acceptance test covering every brief item above
+4. Milestone 3.4b: an acceptance test covering every brief item above (full book equality after every repair, old snapshots, overlapping repairs, buffer overflow, unresolved at end) for all four policies
 
 ## Known bugs
 
@@ -159,7 +161,7 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | Suite | Last result | Where |
 |---|---|---|
 | CTest `engine_tests` (matcher oracle, 10,000 submissions from `SplitMix64(42)` with FIFO ladders checked after each; source time; 64-bit prices; FIFO equality; receiver cases; 1,000 shuffled duplicate deliveries) | PASS in `debug`, `release`, `asan` | Apple M3, Apple clang 17.0.0, macOS (Darwin 24.5.0), CMake 4.5.0 |
-| CTest `canonical_tests` (every number in `docs/HAND_CHECK.md`, for each policy and the control) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `canonical_tests` (every number in `docs/HAND_CHECK.md`, for each of the four policies and the control) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `named_scenarios` (the five brief scenarios: hand-calculated durations, gap moments and outcomes for every policy; every control correct) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `canonical_determinism` (two `ravel-run` passes, every output file byte-identical, manifest included) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `canonical_golden_outputs` (`ravel-run` output byte-identical to the reviewed `fixtures/golden/` files) | PASS in `debug`, `release`, `asan` | Same machine |
@@ -171,6 +173,8 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-12-01: branch `canonical/retransmit` (#48): 11/11 CTest tests in all presets with clean rebuilds and no warnings; new golden retransmit outputs reviewed against the hand check.
 
 - 2026-12-01: branch `tests/overlapping-repairs` (#46): 11/11 CTest tests in all presets with clean rebuilds and no warnings.
 
