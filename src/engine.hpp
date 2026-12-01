@@ -164,6 +164,7 @@ public:
     Seq applied=0;
     bool fresh() const {return applied==high_;}
     Seq observed() const {return high_;}
+    bool buffered(Seq s) const {return pending_.contains(s);}
     Receipt receive(Event e) {
         if (!e.seq) throw std::invalid_argument("zero sequence");
         if (e.seq<=applied) return Receipt::duplicate;

@@ -236,7 +236,33 @@ int main() try {
     {
         bool threw = false;
         try { run_replay(tape(), lost_cancel, Policy::retransmit); } catch (const std::invalid_argument&) { threw = true; }
-        CHECK(threw);
+        CHECK(threw);  // a zero retransmit delay is refused
+    }
+    // Retransmit, 2 ms delay, sequence 4 lost: sequence 5 reveals it at 13 ms and 4 is requested;
+    // 6 is buffered at 15 ms, then the retransmission of 4 arrives (same time, later class) and
+    // 4-6 apply. Wrong [10, 13), withheld [13, 15), correct otherwise.
+    {
+        Scenario s = lost_cancel;
+        s.retransmit_delay = ms(2);
+        const Summary m = run(s, Policy::retransmit);
+        CHECK(m.wrong_ns == ms(3) && m.withheld_ns == ms(2) && m.correct_ns == ms(35));
+        CHECK(m.retransmit_requests == 1 && m.reconstruction_checks == 1);
+        const GapReport& g = m.gaps.at(0);
+        CHECK(g.detected == ms(13) && g.trusted == ms(15) && g.outcome == GapOutcome::resolved);
+        const RunResult raw = run_replay(tape(), s, Policy::retransmit);
+        CHECK(raw.trace.back().cls == EventClass::retransmission && raw.trace.back().action == "retransmission_applied");
+        CHECK(run(s, Policy::snapshot_replay).retransmit_requests == 0);
+    }
+    // Retransmit with capacity 1 and a 5 ms delay: 4 is requested at 13 ms; 6 overflows at 15 ms and
+    // is requested then. 4 arrives at 18 ms (4 and 5 apply), 6 at 20 ms. Withheld [13, 20).
+    {
+        Scenario s = lost_cancel;
+        s.retransmit_delay = ms(5);
+        s.buffer_capacity = 1;
+        const Summary m = run(s, Policy::retransmit);
+        CHECK(m.retransmit_requests == 2 && m.buffer_overflows == 1);
+        CHECK(m.wrong_ns == ms(3) && m.withheld_ns == ms(7) && m.correct_ns == ms(30));
+        CHECK(m.gaps.at(0).trusted == ms(20));
     }
     // Heartbeats every 5 ms (sent at 5, 10, ..., 35 ms) announce the next sequence (SEMANTICS.md section 9).
     // Lost final event (sequence 6, deep ask at 15 ms): without heartbeats it is never detected; with them
