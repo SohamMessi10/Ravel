@@ -1,0 +1,29 @@
+# Hand-written Nasdaq TotalView-ITCH 5.0 session (not recorded market data; written for Ravel's tests).
+# Framing (docs/ITCH.md): each line is one message, a 2-byte big-endian length then the message.
+# Bytes are hex; whitespace separates fields; '#' starts a comment. Fields the adapter does not read
+# are zero. Symbols: ZVZZT (locate 1) and ZXZZT (locate 2). Times t0..t15 = 09:30:00 + k * 4096 ns,
+# i.e. 0x1F1ACED9F000 + k * 0x1000. Prices are Price(4): 000186A0 = $10.0000, 0001863C = $9.9900,
+# 00018704 = $10.0100, 00018768 = $10.0200, 000186D2 = $10.0050. The expected book states are in
+# docs/ITCH.md ("Hand-written fixture") and tests/itch_fixture_test.cpp.
+#
+# len  type locate track timestamp     fields
+000C   53   0000   0000  1F1ACED9F000  4F                                                                        # 1  S system event 'O' (start of messages); locate 0: not a stock message
+0027   52   0001   0000  1F1ACED9F000  5A565A5A54202020 0000000000000000000000000000000000000000                 # 2  R directory: ZVZZT is locate 1
+0027   52   0002   0000  1F1ACED9F000  5A585A5A54202020 0000000000000000000000000000000000000000                 # 3  R directory: ZXZZT is locate 2
+0019   48   0001   0000  1F1ACED9F000  5A565A5A54202020 54 00 20202020                                           # 4  H trading action: ZVZZT trading ('T')
+0024   41   0001   0000  1F1ACEDA0000  0000000000000001 42 00000064 5A565A5A54202020 000186A0                    # 5  A t1  ref 1 buy  100 @ 10.00
+0024   41   0001   0000  1F1ACEDA1000  0000000000000002 42 000000C8 5A565A5A54202020 0001863C                    # 6  A t2  ref 2 buy  200 @  9.99
+0028   46   0001   0000  1F1ACEDA2000  0000000000000003 53 0000012C 5A565A5A54202020 00018704 4E534451           # 7  F t3  ref 3 sell 300 @ 10.01, MPID NSDQ
+0024   41   0001   0000  1F1ACEDA3000  0000000000000004 53 00000096 5A565A5A54202020 00018768                    # 8  A t4  ref 4 sell 150 @ 10.02
+0024   41   0001   0000  1F1ACEDA4000  0000000000000005 42 00000032 5A565A5A54202020 000186A0                    # 9  A t5  ref 5 buy   50 @ 10.00 (behind ref 1)
+0024   41   0002   0000  1F1ACEDA4000  0000000000000006 53 00000190 5A585A5A54202020 000186A0                    # 10 A t5  ZXZZT ref 6 sell 400 @ 10.00 (other instrument)
+001F   45   0001   0000  1F1ACEDA5000  0000000000000001 0000001E 0000000000000001                               # 11 E t6  ref 1 executes 30 (70 left, keeps its place)
+0017   58   0001   0000  1F1ACEDA6000  0000000000000003 00000032                                                 # 12 X t7  ref 3 cancels 50 (250 left, keeps its place)
+002C   50   0001   0000  1F1ACEDA7000  0000000000000000 42 00000064 5A565A5A54202020 000186A0 0000000000000003  # 13 P t8  non-displayed trade (no book change)
+0024   43   0001   0000  1F1ACEDA8000  0000000000000001 00000046 0000000000000002 59 000186D2                    # 14 C t9  ref 1 executes 70 at 10.005 (removed)
+0023   55   0001   0000  1F1ACEDA9000  0000000000000002 0000000000000007 000000FA 000186A0                      # 15 U t10 ref 2 replaced by ref 7: 250 @ 10.00 (behind ref 5)
+001F   45   0002   0000  1F1ACEDAA000  0000000000000006 00000064 0000000000000004                               # 16 E t11 ZXZZT ref 6 executes 100 (other instrument)
+0024   41   0001   0000  1F1ACEDAB000  0000000000000009 53 00000064 5A565A5A54202020 00018704                    # 17 A t12 ref 9 sell 100 @ 10.01 (behind ref 3)
+0023   55   0001   0000  1F1ACEDAC000  0000000000000003 0000000000000008 000000FA 00018704                      # 18 U t13 ref 3 replaced by ref 8: 250 @ 10.01 (same price, now behind ref 9)
+0013   44   0001   0000  1F1ACEDAD000  0000000000000004                                                          # 19 D t14 ref 4 deleted
+0017   58   0001   0000  1F1ACEDAE000  0000000000000005 00000032                                                 # 20 X t15 ref 5 cancels 50 (removed at zero)
