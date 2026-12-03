@@ -65,9 +65,11 @@ Milestone 4: historical adapter. Milestones 1 (timed replay), 2 (fault scenarios
 | Milestone 3.4b: milestone 3 acceptance test for all four policies (#50) | VERIFIED | New `recovery_acceptance` test; 12/12 CTest tests in all presets with clean rebuilds and no warnings; every hand-calculated timeline passed first time; installing stale snapshots made `recovery_acceptance` fail at `recovery_acceptance_test.cpp:74` (and three other suites) |
 | **Milestone 3 complete** | VERIFIED | Every brief §6 milestone 3 item has a passing CTest test: four policies compared on the canonical experiment, full book equality after every repair, old snapshots and retransmissions, overlapping repairs, buffer overflow (snapshot + replay never catches up with capacity 2; retransmit does), and gaps unresolved at the end |
 
+| Milestone 4.2: ITCH 5.0 adapter for one instrument (#52) | VERIFIED | New `itch_tests`; the engine commit alone passes 12/12 and the final state 13/13 in all presets with clean rebuilds and no warnings (`tools/verify.sh`); mapping X to execute made `itch_tests` fail at `itch_test.cpp:97` |
+
 ## In progress
 
-- Nothing open. Next is milestone 4.
+- Nothing open. Next is milestone 4.3.
 
 ## Open verification items
 
@@ -78,7 +80,7 @@ Milestone 4: historical adapter. Milestones 1 (timed replay), 2 (fault scenarios
 Milestone 4 (historical adapter), one issue per reviewable unit. Acceptance: verify known book states or agreement with an independent decoder; count unsupported events; separate recorded from simulated fields.
 
 1. Done 2026-12-01: the ITCH 5.0 facts are under "Verified facts" (read from the PDF with `pdftotext -layout`). The spec defines message payloads only, not a file framing, so the adapter's input framing is a Ravel decision to make and document in 4.2. LOBSTER was dropped on 2026-12-01: lobsterdata.com is now a sign-in portal, its old documentation URLs load an empty app, and samples go only to approved accounts.
-2. An ITCH 5.0 adapter for one instrument into Ravel's event model, with unsupported and other-instrument messages counted, not dropped silently
+2. Done 2026-12-02 (#52): `decode_itch` in `src/itch.hpp`, documented in `docs/ITCH.md`
 3. A small hand-written ITCH fixture (labelled as such, so it is redistributable) with known book states checked by hand
 4. A larger user-supplied ITCH file path (not committed), with recorded and simulated fields labelled separately in outputs
 
@@ -134,6 +136,9 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | ITCH 5.0 modify rules: modify messages deduct shares from the Add Order with the same reference, and their effects are cumulative; an order whose display shares reach zero is removed. Replace removes all remaining shares of the original order and gives a new reference "used henceforth"; side, stock and MPID are carried over from the original Add (pp. 14–16) | same PDF |
 | ITCH 5.0 messages that do not change the displayed book: **P** Trade (44 bytes) reports non-displayable matches and "may be ignored by firms just looking to build and track the Nasdaq execution system display"; its Order Ref is zero. **Q** Cross Trade (40). **B** Broken Trade (19): "may ignore these messages" when only building a book (pp. 16–18) | same PDF |
 | ITCH 5.0 other message lengths (computed from the last field's offset + length): S 12, R 39, H 25, Y 20, L 26, V 35, W 12, K 28, J 35, h 21, I 50, N 20, O 48. Stock Directory **R** has Stock at 11 (8); Stock Trading Action **H** has Stock 11 (8), Trading State 19 (1: "H" halted, "P" paused, "Q" quotation only, "T" trading) (pp. 4–20) | same PDF |
+| `gh issue list --state --search --limit --json number --jq`; `gh pr merge [<number> \| <url> \| <branch>] --merge --delete-branch` | https://cli.github.com/manual/gh_issue_list, https://cli.github.com/manual/gh_pr_merge |
+| `git stash push --include-untracked` stashes untracked files and cleans them; ignored files need `--all`; `pop` is the inverse of `push` | https://git-scm.com/docs/git-stash |
+| GitHub contributions: issues, PRs, reviews and commits count only in a standalone repository (not a fork); commits only with an email linked to the account and on the default branch | https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-github-profile/managing-contribution-settings-on-your-profile/why-are-my-contributions-not-showing-up-on-my-profile |
 | Homebrew `poppler` 26.11.0 has an arm64 Sequoia bottle and provides `pdftotext` and `pdftoppm` | https://formulae.brew.sh/formula/poppler |
 | `is_number_integer()` is true for signed and unsigned integers and false for floats; `is_number_unsigned()` is true only for unsigned; `get<int64_t>()` on a float truncates and does not check range | https://json.nlohmann.me/api/basic_json/is_number_integer/, https://json.nlohmann.me/api/basic_json/get/ |
 
@@ -170,6 +175,9 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | Reconstruction checks rebuild the reference from sequence 1 up to the consumer's applied sequence | Simple and obviously correct, at O(n) per check. Revisit at LOBSTER scale if profiling shows it matters. |
 | Processing never goes backwards: a new key must be greater than the last processed key | Metrics come from change points in processed order, so a late insertion must not rewrite what happened at an earlier key (`SEMANTICS.md` §3) |
 | `Book` stores FIFO ladders plus an ID index; equality compares only the ladders | Queue order is part of correctness. The index is derived data, so it is excluded from equality and guarded by an "out of sync" error. |
+| A `reduce` event kind for partial cancels (ITCH X); `cancel` still removes exactly the remaining shares | A partial cancel is neither a full cancel nor a trade; keeping `cancel` strict keeps the naive policy's rejected-mutation behaviour unchanged |
+| ITCH input framing: 2-byte big-endian length + one message; replace = cancel + add at the back of the level; Ravel sequence numbers; ITCH timestamps; Price(4) ticks of $0.0001 (`docs/ITCH.md`) | The spec defines payloads only; it gives the replacement a new reference with no queue position, and ITCH payloads carry no sequence numbers |
+| `tools/verify.sh` and `tools/mutate.sh`; each round is one script that stops at the first failure | One command and a short paste per round; a mutation check always restores the file |
 
 ## Test status
 
@@ -186,9 +194,12 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `scenario_tests` (valid file plus one negative case per strictness rule, including each seeded-rule rule) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `random_tests` (splitmix64 known answers for seeds 1234567 and 0; bounded draws; shuffle) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `scheduler_tests` (exact ties across all six classes; key precedence; duplicate, backwards and empty errors; 20 seeded shuffles of 144 keys) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `itch_tests` (a byte-by-byte Add Order; a two-symbol session with every order message type, exact events, counts and replace queue position; every rejection) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-12-02: branch `adapter/itch` (#52): 12/12 for the engine commit alone and 13/13 for the final state in all presets with clean rebuilds and no warnings; X-to-execute mutation caught.
 
 - 2026-12-01: branch `tests/recovery-acceptance` (#50): 12/12 CTest tests in all presets with clean rebuilds and no warnings; stale-snapshot mutation caught by four suites.
 
