@@ -57,6 +57,20 @@ int main() try {
         CHECK(level.size()==2 && level[0].id==10 && level[0].qty==3 && level[1].id==11);
         CHECK(first.best_bid()==Price{100} && !first.best_ask() && !first.spread());
     }
+    // A partial cancel (reduce) keeps the queue place and removes the order at zero shares;
+    // a cancel must still remove exactly the remaining shares.
+    {
+        Book book;
+        book.apply({1,0,Kind::add,{10,Side::sell,200,5}});
+        book.apply({2,0,Kind::add,{11,Side::sell,200,4}});
+        book.apply({3,0,Kind::reduce,{10,Side::sell,200,2}});
+        CHECK(book.asks().at(200).size()==2 && book.asks().at(200)[0].id==10 && book.asks().at(200)[0].qty==3);
+        bool threw=false;
+        try{book.apply({4,0,Kind::cancel,{11,Side::sell,200,1}});}catch(const std::logic_error&){threw=true;}
+        CHECK(threw && book.asks().at(200)[1].qty==4);
+        book.apply({4,0,Kind::reduce,{10,Side::sell,200,3}});
+        CHECK(book.asks().at(200).size()==1 && book.asks().at(200)[0].id==11);
+    }
 
     SplitMix64 rng(42);
     for(int i=0;i<1000;i++){

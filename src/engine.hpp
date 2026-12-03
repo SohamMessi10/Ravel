@@ -19,7 +19,9 @@ using Price = std::int64_t; // integer ticks; the tick size is recorded per data
 using Qty = std::int64_t;   // integer lots
 using Time = std::int64_t;  // simulated nanoseconds since the start of the run
 enum class Side { buy, sell };
-enum class Kind { add, cancel, execute };
+// cancel removes the whole remaining order; execute and reduce (a partial cancel, as in ITCH "X")
+// remove some shares, keep the order's place in its queue, and remove it when no shares remain.
+enum class Kind { add, cancel, execute, reduce };
 struct Order {
     Id id; Side side; Price price; Qty qty;
     bool operator==(const Order&) const = default;
