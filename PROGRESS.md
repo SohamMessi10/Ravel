@@ -65,9 +65,11 @@ Milestone 4: historical adapter. Milestones 1 (timed replay), 2 (fault scenarios
 | Milestone 3.4b: milestone 3 acceptance test for all four policies (#50) | VERIFIED | New `recovery_acceptance` test; 12/12 CTest tests in all presets with clean rebuilds and no warnings; every hand-calculated timeline passed first time; installing stale snapshots made `recovery_acceptance` fail at `recovery_acceptance_test.cpp:74` (and three other suites) |
 | **Milestone 3 complete** | VERIFIED | Every brief §6 milestone 3 item has a passing CTest test: four policies compared on the canonical experiment, full book equality after every repair, old snapshots and retransmissions, overlapping repairs, buffer overflow (snapshot + replay never catches up with capacity 2; retransmit does), and gaps unresolved at the end |
 
+| Milestone 4.2: ITCH 5.0 adapter for one instrument (#52) | VERIFIED | New `itch_tests`; the engine commit alone passes 12/12 and the final state 13/13 in all presets with clean rebuilds and no warnings (`tools/verify.sh`); mapping X to execute made `itch_tests` fail at `itch_test.cpp:97` |
+
 ## In progress
 
-- Nothing open. Next is milestone 4.
+- Nothing open. Next is milestone 4.3.
 
 ## Open verification items
 
@@ -77,10 +79,10 @@ Milestone 4: historical adapter. Milestones 1 (timed replay), 2 (fault scenarios
 
 Milestone 4 (historical adapter), one issue per reviewable unit. Acceptance: verify known book states or agreement with an independent decoder; count unsupported events; separate recorded from simulated fields.
 
-1. Read LOBSTER's official format documentation first and record the verified facts (message and orderbook file columns, event types, units) under "Verified facts"
-2. A LOBSTER message-file adapter into Ravel's event model, with unsupported event types counted, not dropped silently
-3. One small redistributable fixture (or a hand-written file in LOBSTER format, labelled as such) and its known book states checked against the LOBSTER orderbook file
-4. A larger user-supplied input path (not committed), with recorded and simulated fields labelled separately in outputs
+1. Done 2026-12-01: the ITCH 5.0 facts are under "Verified facts" (read from the PDF with `pdftotext -layout`). The spec defines message payloads only, not a file framing, so the adapter's input framing is a Ravel decision to make and document in 4.2. LOBSTER was dropped on 2026-12-01: lobsterdata.com is now a sign-in portal, its old documentation URLs load an empty app, and samples go only to approved accounts.
+2. Done 2026-12-02 (#52): `decode_itch` in `src/itch.hpp`, documented in `docs/ITCH.md`
+3. A small hand-written ITCH fixture (labelled as such, so it is redistributable) with known book states checked by hand
+4. A larger user-supplied ITCH file path (not committed), with recorded and simulated fields labelled separately in outputs
 
 ## Known bugs
 
@@ -126,6 +128,18 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | `json::parse` throws `json::parse_error` on invalid input; comments are rejected unless `ignore_comments` is set. The page does not say how duplicate keys are handled | https://json.nlohmann.me/api/basic_json/parse/ |
 | With repeated object keys, which value nlohmann/json keeps is unspecified | https://json.nlohmann.me/api/basic_json/object_t/ |
 | Parser callback: `bool(int depth, parse_event_t event, basic_json& parsed)`; events `object_start`, `object_end`, `array_start`, `array_end`, `key`, `value`; for `key`, `parsed` is the decoded name, with one event per occurrence; an exception thrown in the callback propagates out of `parse()` | https://json.nlohmann.me/api/basic_json/parser_callback_t/, https://json.nlohmann.me/features/parsing/parser_callbacks/ |
+| ITCH 5.0 spec revision used: latest log entry "April 28, 2023: Nasdaq TotalView-ITCH Version 5.0" (Appendix A, p. 22) | https://www.nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/NQTVITCHSpecification.pdf |
+| ITCH 5.0 data types: integers are big-endian (network byte order) and unsigned unless noted; alpha fields are ASCII, left-justified, right-padded with spaces; Price(4) has 4 implied decimal places, maximum 200,000.0000 (`0x77359400`); timestamps are nanoseconds since midnight (p. 4) | same PDF |
+| ITCH 5.0 architecture: messages are variable length by type; the spec gives payloads only, delivered over SoupBinTCP, compressed SoupBinTCP or MoldUDP64. Stock Locate is assigned daily from 1 via Stock Directory, fixed intraday, at the same position in every message, and 0 for non-stock messages (p. 3) | same PDF |
+| ITCH 5.0 common header in every message: Message Type at offset 0 (1 byte), Stock Locate 1 (2), Tracking Number 3 (2), Timestamp 5 (6) (pp. 4–20) | same PDF |
+| ITCH 5.0 order messages. **A** (36 bytes): Order Ref 11 (8), Buy/Sell 19 (1, "B"/"S"), Shares 20 (4), Stock 24 (8), Price 32 (4, Price(4)). **F** (40): as A plus Attribution 36 (4). **E** (31): Order Ref 11 (8), Executed Shares 19 (4), Match Number 23 (8). **C** (36): as E plus Printable 31 (1, "Y"/"N"), Execution Price 32 (4). **X** (23): Order Ref 11 (8), Cancelled Shares 19 (4). **D** (19): Order Ref 11 (8). **U** (35): Original Order Ref 11 (8), New Order Ref 19 (8), Shares 27 (4, new total displayed), Price 31 (4) (pp. 13–16) | same PDF |
+| ITCH 5.0 modify rules: modify messages deduct shares from the Add Order with the same reference, and their effects are cumulative; an order whose display shares reach zero is removed. Replace removes all remaining shares of the original order and gives a new reference "used henceforth"; side, stock and MPID are carried over from the original Add (pp. 14–16) | same PDF |
+| ITCH 5.0 messages that do not change the displayed book: **P** Trade (44 bytes) reports non-displayable matches and "may be ignored by firms just looking to build and track the Nasdaq execution system display"; its Order Ref is zero. **Q** Cross Trade (40). **B** Broken Trade (19): "may ignore these messages" when only building a book (pp. 16–18) | same PDF |
+| ITCH 5.0 other message lengths (computed from the last field's offset + length): S 12, R 39, H 25, Y 20, L 26, V 35, W 12, K 28, J 35, h 21, I 50, N 20, O 48. Stock Directory **R** has Stock at 11 (8); Stock Trading Action **H** has Stock 11 (8), Trading State 19 (1: "H" halted, "P" paused, "Q" quotation only, "T" trading) (pp. 4–20) | same PDF |
+| `gh issue list --state --search --limit --json number --jq`; `gh pr merge [<number> \| <url> \| <branch>] --merge --delete-branch` | https://cli.github.com/manual/gh_issue_list, https://cli.github.com/manual/gh_pr_merge |
+| `git stash push --include-untracked` stashes untracked files and cleans them; ignored files need `--all`; `pop` is the inverse of `push` | https://git-scm.com/docs/git-stash |
+| GitHub contributions: issues, PRs, reviews and commits count only in a standalone repository (not a fork); commits only with an email linked to the account and on the default branch | https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-github-profile/managing-contribution-settings-on-your-profile/why-are-my-contributions-not-showing-up-on-my-profile |
+| Homebrew `poppler` 26.11.0 has an arm64 Sequoia bottle and provides `pdftotext` and `pdftoppm` | https://formulae.brew.sh/formula/poppler |
 | `is_number_integer()` is true for signed and unsigned integers and false for floats; `is_number_unsigned()` is true only for unsigned; `get<int64_t>()` on a float truncates and does not check range | https://json.nlohmann.me/api/basic_json/is_number_integer/, https://json.nlohmann.me/api/basic_json/get/ |
 
 ## Decisions
@@ -139,7 +153,7 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | Our own seeded PRNG, not `std::` distributions | Standard-library distributions and `std::shuffle` differ across implementations (see #3) |
 | Strict JSON scenario files | A typo in a scenario must fail loudly, not silently change an experiment |
 | `runs/` is generated and ignored; committed results go in `results/` | Runs are reproducible from scenarios, and only published results need to be versioned |
-| LOBSTER for historical data, with simulated delivery sequences labelled as simulated | LOBSTER has no packet boundaries or transport sequences, so we make no packet-loss claims about the real feed |
+| Nasdaq TotalView-ITCH 5.0 for historical data (replaced LOBSTER on 2026-12-01), with simulated delivery sequences labelled as simulated | LOBSTER's format documentation and samples are now behind a sign-in, so its format could not be verified from a public official source; Nasdaq publishes the ITCH 5.0 specification. Recorded messages are replayed through our own simulated delivery, so we make no packet-loss claims about the real feed |
 | Work flows issue, branch, small commits, PR, merge commit (squash and rebase disabled) | Each building commit stays on `main` with its reasoning; PRs stay reviewable |
 | CMake presets (schema 6, CMake 3.25 or later): `debug`, `release`, `asan`, each building into `build/<preset>` | One command per configuration, locally and in CI; 3.25 is the minimum CMake that reads schema 6 |
 | ASan+UBSan uses `-fno-sanitize-recover=undefined` | Otherwise UBSan prints a report and continues, and the test still passes |
@@ -148,7 +162,7 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | No test framework; a `CHECK` macro plus one CTest test per executable | The prototype's single-binary setup was adequate once failures report file, line and expression. A framework would be a dependency without a current need. |
 | splitmix64 as the only PRNG, written from Vigna's public-domain reference | 64-bit state, passes BigCrush, a few lines, and fully specified by unsigned arithmetic. Known-answer tests use values printed by the compiled reference, cross-checked with Rosetta Code. |
 | Bounded draws use rejection (threshold `2^64 mod bound`) | `r % bound` favours small values; rejection is unbiased and still deterministic for a seed |
-| `Price`, `Qty`, `Time` are `std::int64_t`; `Event` carries source time | Exact integer comparisons, and room for scaled real-feed prices (LOBSTER's scaling gets verified in milestone 4). The exchange rejects decreasing time before changing any state, so a rejected call never consumes a sequence number. |
+| `Price`, `Qty`, `Time` are `std::int64_t`; `Event` carries source time | Exact integer comparisons, and room for scaled real-feed prices (the ITCH price scaling gets verified in milestone 4). The exchange rejects decreasing time before changing any state, so a rejected call never consumes a sequence number. |
 | The untimed demo fixture stamps every event with time 0 | It has no timestamps; timed scenarios (milestone 1) replace it, and the golden trace does not print time |
 | The scheduler is a `std::map` keyed by (time, class, sequence, occurrence) with a defaulted `<=>` | Keys must be unique and totally ordered. A map detects duplicates and gives a defined order; `std::priority_queue` does neither. The struct's member order is the tie-break rule. |
 | Scenario schema v1: every field required, times in integer ns, input identified by path plus FNV-1a 64-bit hash, `faults` limited to `drop` for now | Strictness catches typos. FNV-1a detects a changed input file; it is an identity check, not a security hash. |
@@ -161,6 +175,9 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | Reconstruction checks rebuild the reference from sequence 1 up to the consumer's applied sequence | Simple and obviously correct, at O(n) per check. Revisit at LOBSTER scale if profiling shows it matters. |
 | Processing never goes backwards: a new key must be greater than the last processed key | Metrics come from change points in processed order, so a late insertion must not rewrite what happened at an earlier key (`SEMANTICS.md` §3) |
 | `Book` stores FIFO ladders plus an ID index; equality compares only the ladders | Queue order is part of correctness. The index is derived data, so it is excluded from equality and guarded by an "out of sync" error. |
+| A `reduce` event kind for partial cancels (ITCH X); `cancel` still removes exactly the remaining shares | A partial cancel is neither a full cancel nor a trade; keeping `cancel` strict keeps the naive policy's rejected-mutation behaviour unchanged |
+| ITCH input framing: 2-byte big-endian length + one message; replace = cancel + add at the back of the level; Ravel sequence numbers; ITCH timestamps; Price(4) ticks of $0.0001 (`docs/ITCH.md`) | The spec defines payloads only; it gives the replacement a new reference with no queue position, and ITCH payloads carry no sequence numbers |
+| `tools/verify.sh` and `tools/mutate.sh`; each round is one script that stops at the first failure | One command and a short paste per round; a mutation check always restores the file |
 
 ## Test status
 
@@ -177,9 +194,12 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `scenario_tests` (valid file plus one negative case per strictness rule, including each seeded-rule rule) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `random_tests` (splitmix64 known answers for seeds 1234567 and 0; bounded draws; shuffle) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `scheduler_tests` (exact ties across all six classes; key precedence; duplicate, backwards and empty errors; 20 seeded shuffles of 144 keys) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `itch_tests` (a byte-by-byte Add Order; a two-symbol session with every order message type, exact events, counts and replace queue position; every rejection) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-12-02: branch `adapter/itch` (#52): 12/12 for the engine commit alone and 13/13 for the final state in all presets with clean rebuilds and no warnings; X-to-execute mutation caught.
 
 - 2026-12-01: branch `tests/recovery-acceptance` (#50): 12/12 CTest tests in all presets with clean rebuilds and no warnings; stale-snapshot mutation caught by four suites.
 
