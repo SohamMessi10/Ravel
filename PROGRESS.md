@@ -67,9 +67,11 @@ Milestone 4: historical adapter. Milestones 1 (timed replay), 2 (fault scenarios
 
 | Milestone 4.2: ITCH 5.0 adapter for one instrument (#52) | VERIFIED | New `itch_tests`; the engine commit alone passes 12/12 and the final state 13/13 in all presets with clean rebuilds and no warnings (`tools/verify.sh`); mapping X to execute made `itch_tests` fail at `itch_test.cpp:97` |
 
+| Milestone 4.3: hand-written ITCH fixture with hand-checked book states (#54) | VERIFIED | New `itch_fixture` test; 14/14 in all presets with clean rebuilds and no warnings; giving the replacement 251 shares instead of 250 in the fixture made `itch_fixture` fail at `itch_fixture_test.cpp:61`. The fixture commit changes no code or test input, so its build equals the verified `main` |
+
 ## In progress
 
-- Nothing open. Next is milestone 4.3.
+- Nothing open. Next is milestone 4.4.
 
 ## Open verification items
 
@@ -81,7 +83,7 @@ Milestone 4 (historical adapter), one issue per reviewable unit. Acceptance: ver
 
 1. Done 2026-12-01: the ITCH 5.0 facts are under "Verified facts" (read from the PDF with `pdftotext -layout`). The spec defines message payloads only, not a file framing, so the adapter's input framing is a Ravel decision to make and document in 4.2. LOBSTER was dropped on 2026-12-01: lobsterdata.com is now a sign-in portal, its old documentation URLs load an empty app, and samples go only to approved accounts.
 2. Done 2026-12-02 (#52): `decode_itch` in `src/itch.hpp`, documented in `docs/ITCH.md`
-3. A small hand-written ITCH fixture (labelled as such, so it is redistributable) with known book states checked by hand
+3. Done 2026-12-03 (#54): `fixtures/itch/hand_session.hex`, hand check in `docs/ITCH.md`
 4. A larger user-supplied ITCH file path (not committed), with recorded and simulated fields labelled separately in outputs
 
 ## Known bugs
@@ -195,9 +197,12 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `random_tests` (splitmix64 known answers for seeds 1234567 and 0; bounded draws; shuffle) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `scheduler_tests` (exact ties across all six classes; key precedence; duplicate, backwards and empty errors; 20 seeded shuffles of 144 keys) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `itch_tests` (a byte-by-byte Add Order; a two-symbol session with every order message type, exact events, counts and replace queue position; every rejection) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `itch_fixture` (the hand-written hex fixture: byte count, counts, all 15 events and three hand-checked book states in queue order) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-12-03: branch `fixture/itch-hand` (#54): 14/14 in all presets with clean rebuilds and no warnings; fixture mutation caught.
 
 - 2026-12-02: branch `adapter/itch` (#52): 12/12 for the engine commit alone and 13/13 for the final state in all presets with clean rebuilds and no warnings; X-to-execute mutation caught.
 

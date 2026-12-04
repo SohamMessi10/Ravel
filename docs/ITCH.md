@@ -27,6 +27,36 @@ Sequence numbers are Ravel's own (1, 2, 3, … over the emitted events), because
 
 Nothing is dropped silently. `ItchCounts` reports every framed message (`messages`), the instrument's order messages (`order_messages`), order messages for other locates (`other_instrument`) and every other type by letter (`skipped`), so `messages = order_messages + other_instrument + sum(skipped)`. Skipped types include P, Q and B, which the specification says do not change the displayed book, and system, directory, trading-state and other administrative messages.
 
+## Hand-written fixture
+
+`fixtures/itch/hand_session.hex` is a 20-message session written by hand for Ravel's tests, not recorded market data, so it can be redistributed. Each line is one framed message in hex with a comment; the test converts it to bytes (688 bytes). The symbol under test is ZVZZT (locate 1); ZXZZT (locate 2) supplies other-instrument messages. Times are `t(k)` = 09:30:00 + k × 4096 ns. Prices below are in dollars; the events carry Price(4) ticks.
+
+Expected counts: 20 messages; 13 ZVZZT order messages; 2 ZXZZT order messages; skipped S 1, R 2, H 1, P 1. The 13 order messages give 15 events, because each replace gives two.
+
+Book after event 5 (the five adds):
+
+| Side | Price | Queue (ref × shares, front first) |
+|---|---|---|
+| ask | 10.02 | 4 × 150 |
+| ask | 10.01 | 3 × 300 |
+| bid | 10.00 | 1 × 100, 5 × 50 |
+| bid | 9.99 | 2 × 200 |
+
+Events 6 to 10: ref 1 executes 30 and keeps its place (70 left). Ref 3 cancels 50 (250 left). The P trade changes nothing. Ref 1 executes its last 70, at 10.005 by the C message, but the event uses its display price 10.00. Ref 2 is replaced by ref 7 (250 @ 10.00), so 9.99 empties and ref 7 queues behind ref 5. Book after event 10:
+
+| Side | Price | Queue |
+|---|---|---|
+| ask | 10.02 | 4 × 150 |
+| ask | 10.01 | 3 × 250 |
+| bid | 10.00 | 5 × 50, 7 × 250 |
+
+Events 11 to 15: ref 9 adds 100 @ 10.01 behind ref 3. Ref 3 is replaced by ref 8 at the same price and size, so it loses its place and queues behind ref 9. Ref 4 is deleted. Ref 5 cancels its last 50 and is removed. Book after event 15:
+
+| Side | Price | Queue |
+|---|---|---|
+| ask | 10.01 | 9 × 100, 8 × 250 |
+| bid | 10.00 | 7 × 250 |
+
 ## Rejected input
 
 Decoding stops with `std::invalid_argument` naming the message number and byte offset for: an incomplete length prefix or truncated message, an unknown type, a length that does not match the type, a side other than B/S, an add or replace with 0 shares, a reused live reference, a modify for an unknown reference, removing 0 shares or more than remain, and a decreasing timestamp.
