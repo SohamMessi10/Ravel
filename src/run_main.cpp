@@ -18,17 +18,20 @@ void write_file(const std::filesystem::path& path, const std::string& text) {
 
 // ravel-run <scenario.json> <output_dir> <git_commit>
 // Paths inside the scenario are relative to the current directory (run from the repository root).
+// The input is timed commands or, for a schema 2 scenario with "format": "event_tape", a recorded tape.
 // Writes <output_dir>/<scenario>/<policy>/{trace.csv, deliveries.csv, summary.json, manifest.json}.
 int main(int argc, char** argv) try {
     if (argc != 4) throw std::invalid_argument("usage: ravel-run <scenario.json> <output_dir> <git_commit>");
     const std::string scenario_file = argv[1];
     const std::string scenario_text = read_file(scenario_file);
-    const Scenario parsed = parse_scenario(scenario_text);
+    const ScenarioFile file = parse_scenario_file(scenario_text);
+    const Scenario& parsed = file.scenario;
     const std::string input = read_file(parsed.input_path);
     if (fnv1a64(input) != parsed.input_fnv1a64)
         throw std::runtime_error("input " + parsed.input_path + " has fnv1a64 " + hex64(fnv1a64(input)) +
                                  ", scenario expects " + hex64(parsed.input_fnv1a64));
-    const std::vector<Event> tape = parse_commands(input);
+    const std::vector<Event> tape =
+        file.input_format == InputFormat::event_tape ? parse_event_tape(input) : parse_commands(input);
     const Scenario sc = expand_fault_rules(tape, parsed);
     Scenario control_sc = sc;
     control_sc.faults.clear();
@@ -46,7 +49,7 @@ int main(int argc, char** argv) try {
         const std::string deliveries = deliveries_csv(run.deliveries);
         write_file(dir / "trace.csv", trace_csv(run.trace));
         write_file(dir / "deliveries.csv", deliveries);
-        write_file(dir / "summary.json", summary_json(sc, run.summary, control.summary));
+        write_file(dir / "summary.json", summary_json(sc, run.summary, control.summary, file.input_format));
         write_file(dir / "manifest.json", manifest_json(build, scenario_file, fnv1a64(scenario_text),
                                                         sc.input_fnv1a64, fnv1a64(deliveries)));
         std::cout << dir.string() << '\n';

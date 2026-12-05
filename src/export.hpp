@@ -14,8 +14,10 @@ const char* to_string(GapOutcome o);
 // data, so the same inputs always give the same bytes.
 std::string trace_csv(const std::vector<TraceRow>& rows);
 std::string deliveries_csv(const std::vector<Delivery>& deliveries);
-// The faulted run, its no-fault control (same latency), and the run minus control.
-std::string summary_json(const Scenario& scenario, const Summary& run, const Summary& control);
+// The faulted run, its no-fault control (same latency), and the run minus control. For a recorded
+// event tape, a "provenance" object says which fields are recorded and which are simulated.
+std::string summary_json(const Scenario& scenario, const Summary& run, const Summary& control,
+                         InputFormat format = InputFormat::commands);
 
 struct BuildInfo {
     std::string git_commit, compiler, build_type, flags;

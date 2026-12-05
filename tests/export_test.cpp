@@ -60,6 +60,12 @@ int main() try {
     CHECK(gap.at("seq") == 1 && gap.at("detected_ns") == 2'000'000 && gap.at("detection_delay_ns") == 1'000'000);
     CHECK(gap.at("trusted_ns").is_null() && gap.at("recovery_time_ns").is_null() && gap.at("outcome") == "NOT_ACTED_ON");
     CHECK(summary_json(faulted, lossy, run.summary) == summary_json(faulted, lossy, run.summary));
+    // Only a recorded event tape adds the provenance labels; commands outputs are unchanged.
+    CHECK(!s.contains("provenance"));
+    const json recorded = json::parse(summary_json(faulted, lossy, run.summary, InputFormat::event_tape));
+    CHECK(recorded.at("provenance").at("recorded").get<std::string>().find("time_ns") != std::string::npos);
+    CHECK(recorded.at("provenance").at("simulated").get<std::string>().find("delivery times") != std::string::npos);
+    CHECK(recorded.at("run") == s.at("run"));
 
     const json m = json::parse(manifest_json({"abc123", "AppleClang 17", "Debug", "-g"}, "scenarios/x.json",
                                              1, 2, 0x10));

@@ -1,0 +1,14 @@
+{
+  "schema_version": 2,
+  "name": "itch_fixture_lost_add",
+  "input": {"path": "fixtures/itch/hand_session_ZVZZT.events.csv", "fnv1a64": "da93d6bb5deeabdd", "format": "event_tape"},
+  "seed": 0,
+  "transit_latency_ns": 0,
+  "faults": [{"type": "drop", "seq": 2}],
+  "policies": ["naive", "gap_aware", "retransmit", "snapshot_replay"],
+  "retransmit_delay_ns": 1000,
+  "snapshot_delay_ns": 2000,
+  "buffer_capacity": 4096,
+  "heartbeat_interval_ns": 0,
+  "observation_end_ns": 34200001000000
+}
