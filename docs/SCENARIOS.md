@@ -20,6 +20,8 @@ Times are in ms. "Withheld" and "latent" are as defined in `docs/SEMANTICS.md`.
 
 Every interval not listed is correct.
 
+These five use schema version 1, whose input is always timed commands. Schema version 2 adds a required `"format"` key to `input`: `"commands"` or `"event_tape"`. An event tape is a recorded tape from `ravel-itch-extract`; see `scenarios/itch_fixture_lost_add.json` and "Replaying a recorded tape" in `docs/ITCH.md`.
+
 ## Notes
 
 - **Duplicate:** nothing is ever missing. The naive book refuses to add an order ID it already holds, so it skips the copy and counts it (`SEMANTICS.md` §13, #4).

@@ -78,6 +78,36 @@ Events 11 to 15: ref 9 adds 100 @ 10.01 behind ref 3. Ref 3 is replaced by ref 8
 
 Decoding stops with `std::invalid_argument` naming the message number and byte offset for: an incomplete length prefix or truncated message, an unknown type, a length that does not match the type, a side other than B/S, an add or replace with 0 shares, a reused live reference, a modify for an unknown reference, removing 0 shares or more than remain, and a decreasing timestamp.
 
+## Replaying a recorded tape
+
+A schema 2 scenario with `"input": {"path": …, "fnv1a64": …, "format": "event_tape"}` replays an extracted `events.csv` as given, with no matcher (`parse_event_tape`, `src/input.hpp`). The reader requires all of the following:
+
+- the exact header
+- `seq` 1, 2, 3, …
+- times that never decrease
+- known kinds and sides
+- positive IDs, prices and quantities
+- every row applying to the book built from the rows before it
+
+Each error names its line. The replay is the same as for timed commands, so recorded and simulated parts are separate:
+
+| Recorded (from the tape) | Simulated (from the scenario) |
+|---|---|
+| Each source event's `time_ns`, kind, order ID, side, price and quantity | Delivery times (transit latency), faults, heartbeats, retransmissions, snapshots, and every consumer state and duration derived from them |
+
+`summary.json` carries this split in a `provenance` object when the input is an event tape. In `trace.csv`, `source` rows are at recorded times and every other row is at a simulated time. ITCH times are nanoseconds since midnight, so `observation_end_ns` uses the same clock, and `heartbeat_interval_ns` should be 0 or large, because heartbeats are counted from time 0.
+
+`scenarios/itch_fixture_lost_add.json` drops seq 2 of the fixture's extract: the add of ref 2, 200 @ 9.99, below the 10.00 best bid. It uses zero transit latency, a 1 µs retransmit delay, a 2 µs snapshot delay, and an observation end of `t0` + 1 ms, where `t0` is 09:30:00. Worked out by hand, with `t(k)` the fixture time of message k:
+
+- No policy is ever wrong, because the best bid and ask never differ from the reference. Seq 3 arrives at `t(3)` and reveals the gap.
+- **Naive:** latent from `t(2)` to `t(10)` (32,768 ns), when seq 9 cancels ref 2. The naive book rejects that cancel (1 rejected mutation).
+- **Gap-aware:** latent for [`t(2)`, `t(3)`) (4,096 ns), then withheld to the end. Unresolved.
+- **Retransmit:** latent 4,096 ns, then withheld for 1,000 ns until the retransmitted seq 2 arrives and seq 3 drains from the buffer. Resolved at `t(3)` + 1 µs.
+- **Snapshot + replay:** latent 4,096 ns, then withheld for 2,000 ns until the snapshot of seqs 1 to 3 is installed. Resolved at `t(3)` + 2 µs.
+- Every no-fault control is correct for the whole window.
+
+`recorded_replay` checks these values, and `recorded_determinism` checks that two `ravel-run` passes give byte-identical outputs.
+
 ## A recorded day: 2019-12-30, AAPL
 
 Nasdaq's sample `12302019.NASDAQ_ITCH50.gz` is 3,524,013,057 bytes. Nasdaq lists an `.md5sum` for it but the server returns 404, so the file's integrity rests on its size and on gzip's CRC-32 and length trailer: `gzip -t` passes, and the file decompresses to 8,251,407,909 bytes. Neither the file nor its extract is in the repository.
