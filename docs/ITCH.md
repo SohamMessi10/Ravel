@@ -77,3 +77,18 @@ Events 11 to 15: ref 9 adds 100 @ 10.01 behind ref 3. Ref 3 is replaced by ref 8
 ## Rejected input
 
 Decoding stops with `std::invalid_argument` naming the message number and byte offset for: an incomplete length prefix or truncated message, an unknown type, a length that does not match the type, a side other than B/S, an add or replace with 0 shares, a reused live reference, a modify for an unknown reference, removing 0 shares or more than remain, and a decreasing timestamp.
+
+## A recorded day: 2019-12-30, AAPL
+
+Nasdaq's sample `12302019.NASDAQ_ITCH50.gz` is 3,524,013,057 bytes. Nasdaq lists an `.md5sum` for it but the server returns 404, so the file's integrity rests on its size and on gzip's CRC-32 and length trailer: `gzip -t` passes, and the file decompresses to 8,251,407,909 bytes. Neither the file nor its extract is in the repository.
+
+| Result of `ravel-itch-extract /dev/stdin AAPL` | Value |
+|---|---|
+| Framed messages | 268744780 |
+| `input_bytes` | 8251407909 (equal to the decompressed size, so every byte was framed) |
+| AAPL stock locate | 13 |
+| AAPL order messages | 1512179 |
+| Other instruments' order messages | 261729758 |
+| AAPL events | 1609147 |
+
+The whole day decoded without a rejection. Every message had a known type and that type's length. Every AAPL modify matched a live order with enough shares, and AAPL timestamps never decreased.
