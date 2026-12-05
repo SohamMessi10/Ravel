@@ -1,8 +1,8 @@
 #include "../src/input.hpp"
 #include "../src/itch.hpp"
 #include "check.hpp"
+#include "hex.hpp"
 #include <iostream>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 using namespace ravel;
@@ -10,21 +10,6 @@ using namespace ravel;
 // Milestone 4.3: the hand-written ITCH fixture (fixtures/itch/hand_session.hex) decodes to the
 // events and book states worked out by hand in docs/ITCH.md. argv[1] is the repository root.
 namespace {
-// Hex fixture: whitespace-separated tokens of hex digit pairs; '#' starts a comment.
-std::string bytes_from_hex(const std::string& text) {
-    std::string out, line, token;
-    std::istringstream lines(text);
-    for (int number = 1; std::getline(lines, line); ++number) {
-        std::istringstream tokens(line.substr(0, line.find('#')));
-        while (tokens >> token) {
-            if (token.size() % 2 || token.find_first_not_of("0123456789ABCDEFabcdef") != std::string::npos)
-                throw std::invalid_argument("hex fixture line " + std::to_string(number) + ": bad token " + token);
-            for (std::size_t i = 0; i < token.size(); i += 2)
-                out.push_back(static_cast<char>(std::stoi(token.substr(i, 2), nullptr, 16)));
-        }
-    }
-    return out;
-}
 constexpr Time t0 = 34'200'000'000'000;  // 09:30:00 in ns since midnight
 constexpr Time t(int k) { return t0 + 4096 * k; }
 constexpr Price p999 = 99'900, p1000 = 100'000, p1001 = 100'100, p1002 = 100'200;
