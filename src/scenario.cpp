@@ -6,6 +6,7 @@
 #include <limits>
 #include <set>
 #include <sstream>
+#include <utility>
 #include <vector>
 
 namespace ravel {
@@ -82,7 +83,7 @@ Policy parse_policy(const json& v, const std::string& where) {
 }
 }
 
-Scenario parse_scenario(std::string_view json_text) {
+ScenarioFile parse_scenario_file(std::string_view json_text) {
     // nlohmann/json leaves the value of a repeated key unspecified, so a duplicate key
     // anywhere is an error. The callback sees one key event per occurrence, and a set of
     // keys is kept for each object currently open.
@@ -108,14 +109,24 @@ Scenario parse_scenario(std::string_view json_text) {
     require_keys(root, top, {"schema_version", "name", "input", "seed", "transit_latency_ns", "faults",
                              "policies", "retransmit_delay_ns", "snapshot_delay_ns", "buffer_capacity",
                              "heartbeat_interval_ns", "observation_end_ns"});
-    if (get_uint(root, top, "schema_version", 0) != 1) fail(top + ".schema_version", "only version 1 is supported");
+    const std::uint64_t version = get_uint(root, top, "schema_version", 0);
+    if (version != 1 && version != 2) fail(top + ".schema_version", "only versions 1 and 2 are supported");
 
     Scenario s;
     s.name = get_string(root, top, "name");
     if (!is_name(s.name)) fail(top + ".name", "must match [a-z0-9_-]+");
 
     const json& input = root.at("input");
-    require_keys(input, top + ".input", {"path", "fnv1a64"});
+    InputFormat format = InputFormat::commands;
+    if (version == 1) {
+        require_keys(input, top + ".input", {"path", "fnv1a64"});
+    } else {
+        require_keys(input, top + ".input", {"path", "fnv1a64", "format"});
+        const std::string f = get_string(input, top + ".input", "format");
+        if (f == "commands") format = InputFormat::commands;
+        else if (f == "event_tape") format = InputFormat::event_tape;
+        else fail(top + ".input.format", "must be commands or event_tape");
+    }
     s.input_path = get_string(input, top + ".input", "path");
     if (s.input_path.empty()) fail(top + ".input.path", "must not be empty");
     s.input_fnv1a64 = parse_hex64(get_string(input, top + ".input", "fnv1a64"), top + ".input.fnv1a64");
@@ -183,8 +194,10 @@ Scenario parse_scenario(std::string_view json_text) {
     s.buffer_capacity = static_cast<std::size_t>(get_uint(root, top, "buffer_capacity", 1));
     s.heartbeat_interval = get_int(root, top, "heartbeat_interval_ns", 0);
     s.observation_end = get_int(root, top, "observation_end_ns", 1);
-    return s;
+    return ScenarioFile{std::move(s), format};
 }
+
+Scenario parse_scenario(std::string_view json_text) { return parse_scenario_file(json_text).scenario; }
 
 Scenario load_scenario(const std::string& path) {
     std::ifstream file(path, std::ios::binary);
