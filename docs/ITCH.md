@@ -4,7 +4,24 @@
 
 ## Input framing (a Ravel decision)
 
-The specification defines message payloads only; on the wire they are carried by SoupBinTCP or MoldUDP64. Ravel's input is a plain byte stream of records, each a **2-byte big-endian length** followed by that many bytes of one ITCH message. The length must equal the specification's length for the message type. Whether a given recorded file uses this framing is checked when that file is first used (milestone 4.4).
+The specification defines message payloads only; on the wire they are carried by SoupBinTCP or MoldUDP64. Ravel's input is a plain byte stream of records, each a **2-byte big-endian length** followed by that many bytes of one ITCH message. The length must equal the specification's length for the message type. Nasdaq's public sample days (https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/) use the same framing once decompressed: `12302019.NASDAQ_ITCH50.gz` starts `00 0C 53 …`, a 12-byte System Event, followed by 39-byte Stock Directory messages.
+
+## Streaming
+
+`ItchDecoder` takes the input in chunks of any size, split anywhere, including inside a length prefix. It decodes each message as soon as its last byte arrives and passes the events to a callback, so memory grows with the instrument's resting orders rather than with the input. A recorded day is 8.25 GB decompressed. `decode_itch` is the same decoder fed the whole input at once. `finish()` rejects input that ends partway through a message. The `itch_stream` test feeds the fixture at every chunk size from 1 byte to the whole file and checks that each run gives the same events, counts and locate.
+
+## Extracting one instrument
+
+```
+gzip -dc 12302019.NASDAQ_ITCH50.gz | ravel-itch-extract /dev/stdin AAPL out/
+```
+
+This reads the input in 1 MiB blocks and writes two files:
+
+- `out/events.csv` (`seq,time_ns,kind,order_id,side,price_ticks,qty`, integers apart from the kind and side words)
+- `out/summary.json` (the counts, `input_bytes`, the locate, the units, and a `provenance` field saying that every field was taken from the input and none was simulated)
+
+`seq` is Ravel's numbering of the emitted events. The recorded days are Nasdaq's data, so they and their extracts stay outside the repository. The hand-written fixture's expected extract is in `fixtures/itch/hand_session_ZVZZT.{events.csv,summary.json}`.
 
 ## Choosing the instrument
 
