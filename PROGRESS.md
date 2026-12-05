@@ -69,9 +69,11 @@ Milestone 4: historical adapter. Milestones 1 (timed replay), 2 (fault scenarios
 
 | Milestone 4.3: hand-written ITCH fixture with hand-checked book states (#54) | VERIFIED | New `itch_fixture` test; 14/14 in all presets with clean rebuilds and no warnings; giving the replacement 251 shares instead of 250 in the fixture made `itch_fixture` fail at `itch_fixture_test.cpp:61`. The fixture commit changes no code or test input, so its build equals the verified `main` |
 
+| Milestone 4.4a: stream recorded ITCH days and extract one instrument (#56) | VERIFIED | New `itch_stream` and `itch_extract` tests; each of the two code commits passes on its own (15 and 16 tests) in all presets with clean rebuilds and no warnings. Replacing a buffered partial message instead of appending to it made `itch_stream` fail, and writing reduce as cancel made `itch_extract` fail. Nasdaq's 2019-12-30 sample day decoded with no rejection: 268744780 messages, `input_bytes` 8251407909 (equal to the decompressed size), AAPL locate 13, 1609147 AAPL events |
+
 ## In progress
 
-- Nothing open. Next is milestone 4.4.
+- Nothing open. Next is milestone 4.4b: replay an extracted recorded tape with simulated delivery, with recorded and simulated fields labelled separately.
 
 ## Open verification items
 
@@ -84,7 +86,8 @@ Milestone 4 (historical adapter), one issue per reviewable unit. Acceptance: ver
 1. Done 2026-12-01: the ITCH 5.0 facts are under "Verified facts" (read from the PDF with `pdftotext -layout`). The spec defines message payloads only, not a file framing, so the adapter's input framing is a Ravel decision to make and document in 4.2. LOBSTER was dropped on 2026-12-01: lobsterdata.com is now a sign-in portal, its old documentation URLs load an empty app, and samples go only to approved accounts.
 2. Done 2026-12-02 (#52): `decode_itch` in `src/itch.hpp`, documented in `docs/ITCH.md`
 3. Done 2026-12-03 (#54): `fixtures/itch/hand_session.hex`, hand check in `docs/ITCH.md`
-4. A larger user-supplied ITCH file path (not committed), with recorded and simulated fields labelled separately in outputs
+4. Done 2026-12-04 (#56): streaming `ItchDecoder` and `ravel-itch-extract`; AAPL extracted from Nasdaq's 2019-12-30 sample day (kept outside the repository in `~/ravel-data`)
+5. 4.4b: an extracted tape as a scenario input, replayed with simulated delivery, with recorded and simulated fields labelled separately in outputs
 
 ## Known bugs
 
@@ -141,6 +144,14 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | `gh issue list --state --search --limit --json number --jq`; `gh pr merge [<number> \| <url> \| <branch>] --merge --delete-branch` | https://cli.github.com/manual/gh_issue_list, https://cli.github.com/manual/gh_pr_merge |
 | `git stash push --include-untracked` stashes untracked files and cleans them; ignored files need `--all`; `pop` is the inverse of `push` | https://git-scm.com/docs/git-stash |
 | GitHub contributions: issues, PRs, reviews and commits count only in a standalone repository (not a fork); commits only with an email linked to the account and on the default branch | https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-github-profile/managing-contribution-settings-on-your-profile/why-are-my-contributions-not-showing-up-on-my-profile |
+| Nasdaq's public ITCH 5.0 sample days are listed without sign-in; the smallest is `12302019.NASDAQ_ITCH50.gz` (3,524,013,057 bytes), each with an `.md5sum` | https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/ |
+| Observed 2026-12-04 in the first 2,621,440 decompressed bytes of `12302019.NASDAQ_ITCH50.gz` (hex dump reviewed): each message is a 2-byte big-endian length then the message, matching Ravel's framing. The file starts with S (length 12, event code `O`), then R messages (length 39) with locates 1, 2, 3, … for A, AA, AAAU, … | same directory (data, not documentation) |
+| Nasdaq's listing links `12302019.NASDAQ_ITCH50.gz.md5sum` (72 bytes), but the server answers 404 for it (2026-12-04), so the download is checked by size and by gzip's own trailer instead | https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/ |
+| gzip trailer: CRC32 is "a Cyclic Redundancy Check value of the uncompressed data"; ISIZE is "the size of the original (uncompressed) input data modulo 2^32" (§2.3.1) | https://www.rfc-editor.org/rfc/rfc1952 |
+| Observed 2026-12-04 (Apple gzip 457.120.3; the GNU manual was unreachable): `12302019.NASDAQ_ITCH50.gz` is 3,524,013,057 bytes, MD5 `23514ef98821448a3f8f4c5b4095f3f5`, `gzip -t` OK, 8,251,407,909 bytes decompressed (`gzip -dc \| wc -c`) | the file itself (data, not documentation) |
+| curl: `-C -` resumes from the size of the existing output file; `-f` fails on HTTP errors; `-o` names the output; `-#` shows a progress bar; `--retry` covers only transient errors | https://curl.se/docs/manpage.html |
+| `istream::read` at end of input calls `setstate(failbit\|eofbit)`; `gcount()` returns the number of characters the last unformatted input extracted | https://en.cppreference.com/w/cpp/io/basic_istream/read, https://en.cppreference.com/w/cpp/io/basic_istream/gcount |
+| `gh issue list` without `--search` lists through the API, so a just-created issue appears at once; `--search` goes through GitHub search, which missed a just-created issue on 2026-12-04 (observed) | https://cli.github.com/manual/gh_issue_list |
 | Homebrew `poppler` 26.11.0 has an arm64 Sequoia bottle and provides `pdftotext` and `pdftoppm` | https://formulae.brew.sh/formula/poppler |
 | `is_number_integer()` is true for signed and unsigned integers and false for floats; `is_number_unsigned()` is true only for unsigned; `get<int64_t>()` on a float truncates and does not check range | https://json.nlohmann.me/api/basic_json/is_number_integer/, https://json.nlohmann.me/api/basic_json/get/ |
 
@@ -180,6 +191,7 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | A `reduce` event kind for partial cancels (ITCH X); `cancel` still removes exactly the remaining shares | A partial cancel is neither a full cancel nor a trade; keeping `cancel` strict keeps the naive policy's rejected-mutation behaviour unchanged |
 | ITCH input framing: 2-byte big-endian length + one message; replace = cancel + add at the back of the level; Ravel sequence numbers; ITCH timestamps; Price(4) ticks of $0.0001 (`docs/ITCH.md`) | The spec defines payloads only; it gives the replacement a new reference with no queue position, and ITCH payloads carry no sequence numbers |
 | `tools/verify.sh` and `tools/mutate.sh`; each round is one script that stops at the first failure | One command and a short paste per round; a mutation check always restores the file |
+| ITCH is decoded as a stream (`ItchDecoder`); recorded days and their extracts stay in `~/ravel-data`, outside the repository | A day is 8.25 GB decompressed, too large for memory; the data is Nasdaq's, so the repository keeps only the hand-written fixture and its expected extract |
 
 ## Test status
 
@@ -198,9 +210,13 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `scheduler_tests` (exact ties across all six classes; key precedence; duplicate, backwards and empty errors; 20 seeded shuffles of 144 keys) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `itch_tests` (a byte-by-byte Add Order; a two-symbol session with every order message type, exact events, counts and replace queue position; every rejection) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `itch_fixture` (the hand-written hex fixture: byte count, counts, all 15 events and three hand-checked book states in queue order) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `itch_stream` (the fixture fed at every chunk size from 1 byte to 688 matches whole-input decoding; events reach the callback before the input ends; truncation is reported at `finish`) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `itch_extract` (the fixture's extract equals the hand-written `events.csv` and `summary.json`; absent symbol; truncated input) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-12-04: branch `adapter/itch-stream` (#56): 15 and 16 tests for the two code commits, each checked out on its own, in all presets with clean rebuilds and no warnings; both mutations caught; the 2019-12-30 day extracted for AAPL with `input_bytes` equal to the decompressed size.
 
 - 2026-12-03: branch `fixture/itch-hand` (#54): 14/14 in all presets with clean rebuilds and no warnings; fixture mutation caught.
 
