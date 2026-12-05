@@ -77,7 +77,23 @@ int main() try {
     CHECK(rejects([](json& j) { j["buffer_capacity"] = 0; }, "buffer_capacity: must be at least 1"));
     CHECK(rejects([](json& j) { j["name"] = 3; }, "name: expected a string"));
     // Values.
-    CHECK(rejects([](json& j) { j["schema_version"] = 2; }, "only version 1 is supported"));
+    CHECK(rejects([](json& j) { j["schema_version"] = 3; }, "only versions 1 and 2 are supported"));
+    // Input format: version 1 is always commands and has no format key; version 2 requires one.
+    {
+        CHECK(parse_scenario_file(valid().dump()).input_format == InputFormat::commands);
+        json j = valid();
+        j["schema_version"] = 2;
+        j["input"]["format"] = "event_tape";
+        const ScenarioFile f = parse_scenario_file(j.dump());
+        CHECK(f.input_format == InputFormat::event_tape && f.scenario.input_path == "fixtures/canonical.txt");
+        j["input"]["format"] = "commands";
+        CHECK(parse_scenario_file(j.dump()).input_format == InputFormat::commands);
+    }
+    CHECK(rejects([](json& j) { j["input"]["format"] = "event_tape"; }, "scenario.input: unknown key 'format'"));
+    CHECK(rejects([](json& j) { j["schema_version"] = 2; }, "scenario.input: missing key 'format'"));
+    CHECK(rejects([](json& j) { j["schema_version"] = 2; j["input"]["format"] = "itch"; },
+                  "input.format: must be commands or event_tape"));
+    CHECK(rejects([](json& j) { j["schema_version"] = 2; j["input"]["format"] = 1; }, "input.format: expected a string"));
     CHECK(rejects([](json& j) { j["name"] = "Bad Name"; }, "name: must match"));
     CHECK(rejects([](json& j) { j["input"]["path"] = ""; }, "input.path: must not be empty"));
     CHECK(rejects([](json& j) { j["input"]["fnv1a64"] = "0123456789ABCDEF"; }, "expected 16 lowercase hex digits"));

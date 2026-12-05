@@ -109,11 +109,11 @@ std::string deliveries_csv(const std::vector<Delivery>& deliveries) {
     return out.str();
 }
 
-std::string summary_json(const Scenario& sc, const Summary& run, const Summary& control) {
+std::string summary_json(const Scenario& sc, const Summary& run, const Summary& control, InputFormat format) {
     json effect = durations(run);
     const json base = durations(control);
     for (auto& [key, value] : effect.items()) value = value.get<Time>() - base.at(key).get<Time>();
-    const json j = {{"scenario", sc.name},
+    json j = {{"scenario", sc.name},
                     {"policy", to_string(run.policy)},
                     {"observation_end_ns", run.observation_end},
                     {"transit_latency_ns", sc.transit_latency},
@@ -121,6 +121,12 @@ std::string summary_json(const Scenario& sc, const Summary& run, const Summary& 
                     {"run", summary_body(run)},
                     {"control", summary_body(control)},
                     {"effect_vs_control", effect}};
+    if (format == InputFormat::event_tape)
+        j["provenance"] = {
+            {"recorded", "each source event's time_ns, kind, order_id, side, price_ticks and qty, taken from the input "
+                         "event tape (seq numbers them in input order)"},
+            {"simulated", "delivery times (transit latency), faults, heartbeats, retransmissions, snapshots, and every "
+                          "consumer state and duration derived from them"}};
     return j.dump(2) + "\n";
 }
 

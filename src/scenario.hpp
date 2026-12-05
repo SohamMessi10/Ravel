@@ -59,7 +59,18 @@ struct Scenario {
     std::vector<FaultRule> fault_rules; // seeded rules, in file order (draw order depends on it)
 };
 
+// How the input file is read. Schema version 2 requires "input": {..., "format": "commands" | "event_tape"};
+// version 1 has no format key and its input is always timed commands.
+//   commands    timed synthetic commands through the matcher (parse_commands)
+//   event_tape  a recorded event tape used as given (parse_event_tape)
+enum class InputFormat { commands, event_tape };
+struct ScenarioFile {
+    Scenario scenario;
+    InputFormat input_format;
+};
+
 // Strict parse: unknown keys, missing keys, wrong types and out-of-range values throw ScenarioError.
-Scenario parse_scenario(std::string_view json_text);
+ScenarioFile parse_scenario_file(std::string_view json_text);
+Scenario parse_scenario(std::string_view json_text);  // parse_scenario_file(...).scenario
 Scenario load_scenario(const std::string& path);
 }
