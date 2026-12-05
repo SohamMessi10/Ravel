@@ -1,0 +1,22 @@
+{
+  "events": 15,
+  "format": "Nasdaq TotalView-ITCH 5.0, 2-byte big-endian length framing",
+  "input_bytes": 688,
+  "messages": 20,
+  "order_messages": 13,
+  "other_instrument_order_messages": 2,
+  "provenance": "taken from the ITCH input; no field is simulated",
+  "skipped_messages_by_type": {
+    "H": 1,
+    "P": 1,
+    "R": 2,
+    "S": 1
+  },
+  "stock_locate": 1,
+  "symbol": "ZVZZT",
+  "units": {
+    "price": "1/10000 dollar",
+    "qty": "shares",
+    "time": "ns since midnight"
+  }
+}
