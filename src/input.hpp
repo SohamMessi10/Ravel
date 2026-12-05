@@ -20,4 +20,12 @@ std::string read_file(const std::string& path);
 // Anything else is an error naming the line number. Commands go through the matcher,
 // which assigns sequence numbers and stamps the command's time on every event.
 std::vector<Event> parse_commands(std::string_view text);
+
+// Recorded event tape, as ravel-itch-extract writes it (docs/ITCH.md):
+//   seq,time_ns,kind,order_id,side,price_ticks,qty
+// Strict: the exact header line; seq 1, 2, 3, ...; time_ns >= 0 and never decreasing; kind add, cancel,
+// execute or reduce; side buy or sell; order_id, price_ticks and qty at least 1; and every event must
+// apply to the book built from the rows before it. The events are used as given, with no matcher.
+// Errors name the line number.
+std::vector<Event> parse_event_tape(std::string_view text);
 }
