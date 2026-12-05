@@ -71,9 +71,11 @@ Milestone 4: historical adapter. Milestones 1 (timed replay), 2 (fault scenarios
 
 | Milestone 4.4a: stream recorded ITCH days and extract one instrument (#56) | VERIFIED | New `itch_stream` and `itch_extract` tests; each of the two code commits passes on its own (15 and 16 tests) in all presets with clean rebuilds and no warnings. Replacing a buffered partial message instead of appending to it made `itch_stream` fail, and writing reduce as cancel made `itch_extract` fail. Nasdaq's 2019-12-30 sample day decoded with no rejection: 268744780 messages, `input_bytes` 8251407909 (equal to the decompressed size), AAPL locate 13, 1609147 AAPL events |
 
+| Milestone 4.4b: replay recorded event tapes with simulated delivery (#58) | VERIFIED | New `event_tape`, `recorded_replay` and `recorded_determinism` tests; the three code commits pass on their own (17, 17 and 19 tests) in all presets with clean rebuilds and no warnings. Three mutations were caught: reading reduce as execute broke `event_tape`, ignoring the input format broke `scenario_tests`, and dropping seq 3 instead of 2 broke `recorded_replay`. The first 20,000 AAPL events of 2019-12-30 replayed under all four policies with seeded drops (11 gaps), and every repair's reconstruction check passed (outputs in `~/ravel-data/runs`) |
+
 ## In progress
 
-- Nothing open. Next is milestone 4.4b: replay an extracted recorded tape with simulated delivery, with recorded and simulated fields labelled separately.
+- Nothing open. Milestone 4 is complete. Next is milestone 5 (`docs/BRIEF.md`).
 
 ## Open verification items
 
@@ -87,7 +89,7 @@ Milestone 4 (historical adapter), one issue per reviewable unit. Acceptance: ver
 2. Done 2026-12-02 (#52): `decode_itch` in `src/itch.hpp`, documented in `docs/ITCH.md`
 3. Done 2026-12-03 (#54): `fixtures/itch/hand_session.hex`, hand check in `docs/ITCH.md`
 4. Done 2026-12-04 (#56): streaming `ItchDecoder` and `ravel-itch-extract`; AAPL extracted from Nasdaq's 2019-12-30 sample day (kept outside the repository in `~/ravel-data`)
-5. 4.4b: an extracted tape as a scenario input, replayed with simulated delivery, with recorded and simulated fields labelled separately in outputs
+5. Done 2026-12-04 (#58): schema 2 scenarios read a recorded `event_tape`; `summary.json` labels recorded and simulated fields; `scenarios/itch_fixture_lost_add.json` is hand-checked in `docs/ITCH.md`
 
 ## Known bugs
 
@@ -152,6 +154,7 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | curl: `-C -` resumes from the size of the existing output file; `-f` fails on HTTP errors; `-o` names the output; `-#` shows a progress bar; `--retry` covers only transient errors | https://curl.se/docs/manpage.html |
 | `istream::read` at end of input calls `setstate(failbit\|eofbit)`; `gcount()` returns the number of characters the last unformatted input extracted | https://en.cppreference.com/w/cpp/io/basic_istream/read, https://en.cppreference.com/w/cpp/io/basic_istream/gcount |
 | `gh issue list` without `--search` lists through the API, so a just-created issue appears at once; `--search` goes through GitHub search, which missed a just-created issue on 2026-12-04 (observed) | https://cli.github.com/manual/gh_issue_list |
+| `std::from_chars` (integers): on success `ptr` points at the first character not matching and `ec` is value-initialized; no match gives `errc::invalid_argument`; out of range gives `errc::result_out_of_range`; only `-` is recognized as a sign, and only for signed types | https://en.cppreference.com/w/cpp/utility/from_chars |
 | Homebrew `poppler` 26.11.0 has an arm64 Sequoia bottle and provides `pdftotext` and `pdftoppm` | https://formulae.brew.sh/formula/poppler |
 | `is_number_integer()` is true for signed and unsigned integers and false for floats; `is_number_unsigned()` is true only for unsigned; `get<int64_t>()` on a float truncates and does not check range | https://json.nlohmann.me/api/basic_json/is_number_integer/, https://json.nlohmann.me/api/basic_json/get/ |
 
@@ -191,6 +194,7 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | A `reduce` event kind for partial cancels (ITCH X); `cancel` still removes exactly the remaining shares | A partial cancel is neither a full cancel nor a trade; keeping `cancel` strict keeps the naive policy's rejected-mutation behaviour unchanged |
 | ITCH input framing: 2-byte big-endian length + one message; replace = cancel + add at the back of the level; Ravel sequence numbers; ITCH timestamps; Price(4) ticks of $0.0001 (`docs/ITCH.md`) | The spec defines payloads only; it gives the replacement a new reference with no queue position, and ITCH payloads carry no sequence numbers |
 | `tools/verify.sh` and `tools/mutate.sh`; each round is one script that stops at the first failure | One command and a short paste per round; a mutation check always restores the file |
+| Scenario schema 2 adds a required `input.format` (`commands` or `event_tape`); schema 1 files stay valid and mean commands. A recorded tape is used as given (no matcher), and `summary.json` gets a `provenance` object only for event tapes | Existing scenarios, golden outputs and manifests are unchanged; recorded and simulated fields are separated where the results are read |
 | ITCH is decoded as a stream (`ItchDecoder`); recorded days and their extracts stay in `~/ravel-data`, outside the repository | A day is 8.25 GB decompressed, too large for memory; the data is Nasdaq's, so the repository keeps only the hand-written fixture and its expected extract |
 
 ## Test status
@@ -212,9 +216,14 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `itch_fixture` (the hand-written hex fixture: byte count, counts, all 15 events and three hand-checked book states in queue order) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `itch_stream` (the fixture fed at every chunk size from 1 byte to 688 matches whole-input decoding; events reach the callback before the input ends; truncation is reported at `finish`) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `itch_extract` (the fixture's extract equals the hand-written `events.csv` and `summary.json`; absent symbol; truncated input) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `event_tape` (the fixture's extracted tape reads back as exactly the decoder's events; every malformed or inconsistent row rejected with its line) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `recorded_replay` (`itch_fixture_lost_add`: hand-worked latent and withheld times, gap moments and outcomes for all four policies; controls correct) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `recorded_determinism` (two `ravel-run` passes on `itch_fixture_lost_add` give byte-identical outputs) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-12-04: branch `replay/recorded-tape` (#58): 17, 17 and 19 tests for the three code commits, each checked alone, in all presets with clean rebuilds and no warnings; three mutations caught; the first 20,000 AAPL events replayed under four policies with no reconstruction failure.
 
 - 2026-12-04: branch `adapter/itch-stream` (#56): 15 and 16 tests for the two code commits, each checked out on its own, in all presets with clean rebuilds and no warnings; both mutations caught; the 2019-12-30 day extracted for AAPL with `input_bytes` equal to the decompressed size.
 
