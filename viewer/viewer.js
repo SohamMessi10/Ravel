@@ -128,7 +128,7 @@
     const times = eventTimes();
     const end = summary(names[0]).observation_end_ns;
     const start = Math.min(times[0], end);
-    const left = 130, width = 840, rowH = 26, gap = 22, top = 8;
+    const left = 130, width = 840, rowH = 26, gap = 30, top = 8;
     const height = top + names.length * (rowH + gap) + 24;
     const x = function (t) { return left + (end > start ? (t - start) / (end - start) : 0) * width; };
     const root = svg('svg', { viewBox: '0 0 ' + (left + width + 10) + ' ' + height, role: 'img',
@@ -138,13 +138,21 @@
       const y = top + i * (rowH + gap);
       root.append(svg('text', { x: 0, y: y + rowH / 2 + 4 }, POLICY_NAMES[p] || p));
       const rows = trace(p);
+      // Each row's state holds until the next row; rows followed by one at the same time hold for no time.
+      // Consecutive intervals in the same state are drawn as one band naming its line range.
+      const bands = [];
       rows.forEach(function (row, j) {
         const t1 = j + 1 < rows.length ? rows[j + 1].time : end;
         if (t1 <= row.time) return;
-        const rect = svg('rect', { x: x(row.time), y: y, width: Math.max(x(t1) - x(row.time), 0.5), height: rowH,
-          class: 'st-' + row.state });
-        rect.append(svg('title', {}, row.state + ' from ' + ms(row.time) + ' to ' + ms(t1) +
-          ' (trace.csv line ' + row.number + ' until the next row)'));
+        const last = bands[bands.length - 1];
+        if (last && last.state === row.state && last.t1 === row.time) { last.t1 = t1; last.lastLine = row.number; }
+        else bands.push({ state: row.state, t0: row.time, t1: t1, firstLine: row.number, lastLine: row.number });
+      });
+      bands.forEach(function (b) {
+        const rect = svg('rect', { x: x(b.t0), y: y, width: Math.max(x(b.t1) - x(b.t0), 0.5), height: rowH,
+          class: 'st-' + b.state });
+        rect.append(svg('title', {}, b.state + ' from ' + ms(b.t0) + ' to ' + ms(b.t1) + ' (trace.csv lines ' +
+          b.firstLine + '–' + b.lastLine + ', each holding until the next row)'));
         root.append(rect);
       });
       const m = summary(p).run;
@@ -157,13 +165,22 @@
       rows.forEach(function (row) {
         if (row.class === 'snapshot') marks.push([row.time, 'snapshot', 'trace.csv line ' + row.number]);
       });
-      marks.forEach(function (mk, k) {
-        const mx = x(mk[0]);
+      // Marks at the same time share one line and one label.
+      const groups = [];
+      marks.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (mk) {
+        const last = groups[groups.length - 1];
+        if (last && last.time === mk[0]) { last.labels.push(mk[1]); last.sources.push(mk[2]); }
+        else groups.push({ time: mk[0], labels: [mk[1]], sources: [mk[2]] });
+      });
+      groups.forEach(function (gr, k) {
+        const mx = x(gr.time);
         const line = svg('line', { x1: mx, x2: mx, y1: y - 3, y2: y + rowH + 3, class: 'marker' });
-        line.append(svg('title', {}, mk[1] + ' at ' + ms(mk[0]) + ' (' +
-          (mk[2].startsWith('trace') ? mk[2] : 'summary.json ' + mk[2]) + ')'));
+        line.append(svg('title', {}, gr.labels.join(', ') + ' at ' + ms(gr.time) + ' (' + gr.sources.map(function (s) {
+          return s.startsWith('trace') ? s : 'summary.json ' + s;
+        }).join('; ') + ')'));
         root.append(line);
-        root.append(svg('text', { x: mx + 2, y: y + rowH + 12 + (k % 2) * 9, class: 'marker-label' }, mk[1]));
+        root.append(svg('text', { x: mx + 2, y: y + rowH + 12 + (k % 2) * 10, class: 'marker-label' },
+          gr.labels.join(', ')));
       });
     });
     const axisY = height - 6;
@@ -298,6 +315,8 @@
   ui.play.addEventListener('click', togglePlay);
   document.addEventListener('keydown', function (e) {
     if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return;
+    // A focused button already acts on Space and Enter; handling them here too would act twice.
+    if (e.target instanceof HTMLButtonElement && (e.key === ' ' || e.key === 'Enter')) return;
     if (e.key === 'ArrowLeft') { stop(); step(-1); e.preventDefault(); }
     else if (e.key === 'ArrowRight') { stop(); step(1); e.preventDefault(); }
     else if (e.key === ' ') { togglePlay(); e.preventDefault(); }
