@@ -86,9 +86,11 @@ Milestone 7: portfolio release. Milestones 1 (timed replay), 2 (fault scenarios)
 | Milestone 6.3: the single static viewer page (#69) | VERIFIED | New `page`; the code commits pass on their own (26, 27, 27 and 27 tests) in all presets with clean rebuilds and no warnings. Not escaping `<` and storing every text again both broke `page`. `docs/viewer.html` (461,739 bytes, five scenarios at 1–20 ms) was checked in Chrome from a local server, with no console errors: stepping, delay slider, Play, scenario selector, summaries, and the hand-checked values (canonical snapshot + replay withheld 12 ms at 12 ms and 4 ms at 4 ms; `lost_deep_update` naive latent 37 ms). The first check found seams between bands, overlapping marks, overflowing text and a double Space toggle, all fixed before the page was committed |
 | **Milestone 6 complete** | VERIFIED | One static page in `docs/` with play/pause, event stepping, scrubbing, scenario and snapshot-delay controls; every plotted band and marker and every displayed value is a cell of an embedded `ravel-run` file and names its file and line; data escaped; a hash-based Content-Security-Policy; no network access |
 
+| Milestone 7.1: continuous integration on macOS and Linux (#71) | VERIFIED | `.github/workflows/ci.yml` builds and tests debug, release and asan on `macos-15` (AppleClang) and `ubuntu-24.04` (GCC), failing on any compiler warning; all six jobs passed on the pull request (run 47624576520) |
+
 ## In progress
 
-- Nothing open. Milestone 6 is complete. Next is milestone 7, the portfolio release (`docs/BRIEF.md`).
+- Milestone 7 (`docs/BRIEF.md`): 7.1 CI is done. Next: README with reproduction commands and an architecture diagram, then a results page where every public metric links to its run.
 
 ## Open verification items
 
@@ -96,13 +98,13 @@ Milestone 7: portfolio release. Milestones 1 (timed replay), 2 (fault scenarios)
 
 ## Next
 
-Milestone 6 (interactive replay). Acceptance: a browser viewer with play/pause, event stepping, scrubbing, scenario and snapshot-delay controls, where every plotted figure and displayed value traces to an exported event or interval. Per CLAUDE.md: one static HTML file in `docs/`, data embedded and escaped, a Content-Security-Policy, no CDN.
-
-1. Done 2026-12-06 (#64): `ravel-viewer-data` embeds `ravel-run`'s exact outputs for each scenario and snapshot delay (`docs/VIEWER.md`)
-2. Done 2026-12-06 (#67): SHA-256 (FIPS 180-4) and base64 (RFC 4648), checked against RFC 6234 and RFC 4648 vectors, and `csp_hash_source`
-3. Done 2026-12-06 (#69): `docs/viewer.html`, built by `ravel-viewer-page` from `viewer/` (`docs/VIEWER.md`)
-
 Milestone 7 (portfolio release). Acceptance: README, architecture diagram, CI, reproduction commands and a results page; another person can reproduce the canonical experiment from a clean checkout, and every public metric links to its run.
+
+1. Done 2026-12-06 (#71): CI on `macos-15` and `ubuntu-24.04`, all three presets, warnings fail the build
+2. README: what Ravel measures, the canonical result, clean-checkout reproduction commands, an architecture diagram
+3. Results page: every published metric linked to the committed run or benchmark it came from
+
+Milestone 6 (interactive replay) finished on 2026-12-06 with #64 (viewer data), #67 (CSP hashing) and #69 (`docs/viewer.html`).
 
 Milestone 5 (performance study) finished on 2026-12-05 with #60 (`ravel-bench`, baseline) and #62 (profiled optimization, `EqualityTracker`).
 
@@ -185,6 +187,10 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CSP3: `hash-source = "'" hash-algorithm "-" base64-value "'"` with sha256, sha384 or sha512; inline script and style are allowed by a matching hash-source; `<meta http-equiv="Content-Security-Policy">` is supported, but not `frame-ancestors`, `report-uri`, `sandbox` or Report-Only there, and a meta policy does not cover content before it; `'unsafe-hashes'` is needed for event handlers and style attributes to match hashes | https://www.w3.org/TR/CSP3/ (§2.3.1, §3.3, §1.3, §6.1.10, §6.1.13) |
 | HTML "prepare the script element": the source text is the element's child text content (step 7); a type that is not a JavaScript MIME type, `module`, `importmap` or `speculationrules` returns at step 15, before the CSP inline check (step 23); `script-open` (`<script` in any case) and `<!--` are restricted inside script contents | https://html.spec.whatwg.org/multipage/scripting.html |
 | MDN: hashes are taken over the element's contents without the tags, and "capitalization and whitespace matter"; hashes allow inline scripts and styles "but not event handlers" | https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src, …/style-src |
+| `actions/checkout` latest release v7.0.1 (2026-07-20); workflow keys `on.push.branches`, `on.pull_request.branches`, top-level `permissions`, `concurrency` with `cancel-in-progress: true`, `strategy.matrix` and `fail-fast` (default true), `runs-on`, `timeout-minutes` (default 360); `run` steps use `bash -e {0}` on Linux and macOS | https://github.com/actions/checkout/releases, https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions |
+| Runner labels `macos-15` (arm64; image macOS 15.8.2 with CMake 4.5.1, Xcode 16.4 default, Clang 17.0.0) and `ubuntu-24.04` (CMake 3.31.6, GNU C++ 12.4/13.3/14.2, make 4.3); `macos-latest` maps to macOS 26 and `ubuntu-latest` is announced to move to 26.04, so fixed labels are used | https://docs.github.com/en/actions/reference/runners/github-hosted-runners, https://github.com/actions/runner-images |
+| `gh run list --branch --limit --json databaseId --jq`; `gh run watch <run-id> --exit-status --compact`; `gh run view <run-id> --log-failed` | https://cli.github.com/manual/gh_run_list, https://cli.github.com/manual/gh_run_watch, https://cli.github.com/manual/gh_run_view |
+| `cmake --build --preset <p> --parallel [<jobs>]` (3.12); without a count the build tool's default is used | https://cmake.org/cmake/help/latest/manual/cmake.1.html |
 | `python -m http.server [OPTIONS] [port]`: `--bind`/`-b` (3.4; default all interfaces), `--directory`/`-d` (3.7; default the current directory); "not recommended for production" | https://docs.python.org/3/library/http.server.html |
 | `is_number_integer()` is true for signed and unsigned integers and false for floats; `is_number_unsigned()` is true only for unsigned; `get<int64_t>()` on a float truncates and does not check range | https://json.nlohmann.me/api/basic_json/is_number_integer/, https://json.nlohmann.me/api/basic_json/get/ |
 
@@ -229,6 +235,7 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | `run_replay` decides correct versus latent with `EqualityTracker`, which compares only the price levels changed since the books were last equal | The profile put 97% of the repairing policies' time in full book comparisons; the tracker gives exactly `a == b` because every change to either book is reported to it |
 | Benchmarks report nearest-rank medians and percentiles over measured repetitions after one warm-up, keep every repetition in `repetitions.csv`, and report timer overhead beside per-event latency instead of subtracting it | Nearest-rank values are real samples, so nothing is invented by interpolation; the overhead is a distribution, so subtracting one number from each sample would be wrong |
 | The viewer embeds the exact `trace.csv`, `deliveries.csv` and `summary.json` text for each scenario and snapshot delay, precomputed by `ravel-viewer-data`, and computes no metric itself | The brief requires every displayed value to trace to an exported event or interval; a static page cannot run the engine, and embedding the files' own text makes each value a cell of a file `ravel-run` writes |
+| CI runs the three presets on pinned `macos-15` and `ubuntu-24.04` runners, with `actions/checkout` pinned to a release tag and read-only permissions, and fails on any compiler warning | Two compilers (AppleClang, GCC) catch non-portable code; fixed labels keep runs comparable when `-latest` moves; the warning rule matches `tools/verify.sh` |
 | The viewer page is generated (`viewer/` sources plus `ravel-viewer-page`) and the generated `docs/viewer.html` is committed; it shows the five canonical-input scenarios, not the ITCH fixture | The page must be one static file with hashes that match its exact text, so it is built, not hand-edited. The ITCH fixture's events span microseconds and its snapshot delay is 2 µs, so the shared 1–20 ms sweep says nothing about it |
 | SHA-256 and base64 are written in Ravel (`src/sha256.cpp`, `src/encoding.cpp`), not taken from a library | Only the page generator needs them, for CSP hashes of public text, not for security. Each is short and fully pinned down by published test vectors, and the project allows nlohmann/json as its only dependency |
 | Benchmark results are committed in `results/bench/<name>/` with the scenario used; their paths are relative to the repository root | Published numbers must link to a run, and relative paths keep home directories out of the repository |
@@ -267,6 +274,8 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-12-06: branch `ci/workflow` (#71): GitHub Actions run 47624576520 passed all six jobs (macOS 15 and Ubuntu 24.04, debug, release and asan), with no compiler warnings.
 
 - 2026-12-06: branch `viewer/page` (#69): 26, 27, 27 and 27 tests for the four code commits, each checked alone, in all presets with clean rebuilds and no warnings; both mutations caught; `docs/viewer.html` checked in Chrome with no console errors.
 
