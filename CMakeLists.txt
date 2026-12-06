@@ -81,6 +81,13 @@ add_executable(recorded-replay-test tests/recorded_replay_test.cpp)
 target_link_libraries(recorded-replay-test PRIVATE ravel-io ravel-replay ravel-scenario)
 add_executable(export-test tests/export_test.cpp)
 target_link_libraries(export-test PRIVATE ravel-io ravel-replay nlohmann_json::nlohmann_json)
+add_library(ravel-bench-lib STATIC src/bench.cpp)
+target_link_libraries(ravel-bench-lib PUBLIC ravel-io)
+add_executable(bench-test tests/bench_test.cpp)
+target_link_libraries(bench-test PRIVATE ravel-bench-lib)
+add_executable(ravel-bench src/bench_main.cpp)
+target_include_directories(ravel-bench PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+target_link_libraries(ravel-bench PRIVATE ravel-bench-lib ravel-io ravel-replay ravel-scenario nlohmann_json::nlohmann_json)
 
 enable_testing()
 add_test(NAME engine_tests COMMAND ravel-test)
@@ -99,6 +106,8 @@ add_test(NAME recorded_determinism COMMAND ${CMAKE_COMMAND} -DRUN=$<TARGET_FILE:
 add_test(NAME canonical_tests COMMAND canonical-test ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME named_scenarios COMMAND named-scenarios-test ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME recovery_acceptance COMMAND recovery-acceptance-test ${CMAKE_CURRENT_SOURCE_DIR})
+add_test(NAME bench_tests COMMAND bench-test)
+add_test(NAME bench_smoke COMMAND ravel-bench scenarios/itch_fixture_lost_add.json 2 1 ${CMAKE_CURRENT_BINARY_DIR}/bench_smoke smoke WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
 # The canonical run's outputs must stay byte-identical to the reviewed golden copies.
 add_test(NAME canonical_golden_outputs
