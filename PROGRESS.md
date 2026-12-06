@@ -88,9 +88,11 @@ Milestone 7: portfolio release. Milestones 1 (timed replay), 2 (fault scenarios)
 
 | Milestone 7.1: continuous integration on macOS and Linux (#71) | VERIFIED | `.github/workflows/ci.yml` builds and tests debug, release and asan on `macos-15` (AppleClang) and `ubuntu-24.04` (GCC), failing on any compiler warning; all six jobs passed on the pull request (run 47624576520) |
 
+| Milestone 7.2: README with reproduction commands and an architecture diagram (#73) | VERIFIED | The README's reproduction block, run as written after a fresh `git clone` of the pushed branch: configure, build, `ctest` (100% tests passed out of 27) and `ravel-run`, and the `cmp` loop printed nothing (all twelve canonical files byte-identical to the golden copies). CI passed on the pull request (run 47625167722) |
+
 ## In progress
 
-- Milestone 7 (`docs/BRIEF.md`): 7.1 CI is done. Next: README with reproduction commands and an architecture diagram, then a results page where every public metric links to its run.
+- Milestone 7 (`docs/BRIEF.md`): 7.1 CI and 7.2 README are done. Next: a results page where every public metric links to its run, with a test that every relative link in the documentation resolves.
 
 ## Open verification items
 
@@ -101,7 +103,7 @@ Milestone 7: portfolio release. Milestones 1 (timed replay), 2 (fault scenarios)
 Milestone 7 (portfolio release). Acceptance: README, architecture diagram, CI, reproduction commands and a results page; another person can reproduce the canonical experiment from a clean checkout, and every public metric links to its run.
 
 1. Done 2026-12-06 (#71): CI on `macos-15` and `ubuntu-24.04`, all three presets, warnings fail the build
-2. README: what Ravel measures, the canonical result, clean-checkout reproduction commands, an architecture diagram
+2. Done 2026-12-06 (#73): README with the canonical result, clean-checkout reproduction (run from a fresh clone), an architecture diagram and the benchmark headline, each number linked to its file
 3. Results page: every published metric linked to the committed run or benchmark it came from
 
 Milestone 6 (interactive replay) finished on 2026-12-06 with #64 (viewer data), #67 (CSP hashing) and #69 (`docs/viewer.html`).
@@ -191,6 +193,9 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | Runner labels `macos-15` (arm64; image macOS 15.8.2 with CMake 4.5.1, Xcode 16.4 default, Clang 17.0.0) and `ubuntu-24.04` (CMake 3.31.6, GNU C++ 12.4/13.3/14.2, make 4.3); `macos-latest` maps to macOS 26 and `ubuntu-latest` is announced to move to 26.04, so fixed labels are used | https://docs.github.com/en/actions/reference/runners/github-hosted-runners, https://github.com/actions/runner-images |
 | `gh run list --branch --limit --json databaseId --jq`; `gh run watch <run-id> --exit-status --compact`; `gh run view <run-id> --log-failed` | https://cli.github.com/manual/gh_run_list, https://cli.github.com/manual/gh_run_watch, https://cli.github.com/manual/gh_run_view |
 | `cmake --build --preset <p> --parallel [<jobs>]` (3.12); without a count the build tool's default is used | https://cmake.org/cmake/help/latest/manual/cmake.1.html |
+| Mermaid on GitHub: a fenced code block with the `mermaid` identifier renders in issues, discussions, pull requests, wikis and Markdown files; flowchart syntax `flowchart LR`, `id["text"]`, `id[("text")]` (cylinder), `subgraph id [title] … end`, and a lowercase `end` inside a label breaks the chart | https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams, https://mermaid.js.org/syntax/flowchart.html |
+| Workflow badge: `https://github.com/OWNER/REPOSITORY/actions/workflows/WORKFLOW-FILE/badge.svg` | https://docs.github.com/en/actions/how-tos/monitor-workflows/add-a-status-badge |
+| `git clone --branch <name>` sets the new HEAD to that branch; `--depth <n>` makes a shallow clone | https://git-scm.com/docs/git-clone |
 | `python -m http.server [OPTIONS] [port]`: `--bind`/`-b` (3.4; default all interfaces), `--directory`/`-d` (3.7; default the current directory); "not recommended for production" | https://docs.python.org/3/library/http.server.html |
 | `is_number_integer()` is true for signed and unsigned integers and false for floats; `is_number_unsigned()` is true only for unsigned; `get<int64_t>()` on a float truncates and does not check range | https://json.nlohmann.me/api/basic_json/is_number_integer/, https://json.nlohmann.me/api/basic_json/get/ |
 
@@ -274,6 +279,8 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-12-06: branch `docs/readme` (#73): the README reproduction block passed from a fresh clone of the branch (100% tests passed out of 27, `cmp` silent); CI run 47625167722 passed.
 
 - 2026-12-06: branch `ci/workflow` (#71): GitHub Actions run 47624576520 passed all six jobs (macOS 15 and Ubuntu 24.04, debug, release and asan), with no compiler warnings.
 
