@@ -19,6 +19,8 @@ A cancellation removes the last bid at 100, so the correct spread widens from 3 
 
 Every number was worked out by hand before the first run, and tests assert each one. The no-fault control with the same latency is correct for all 50 ms. The first wrong output, the first detectable gap and the recovery are three different moments: the repairing policies cannot be wrong for less than the detection delay, and the time they withhold the quote is their repair delay.
 
+**All published results**, each linked to the committed run or benchmark it comes from: [`docs/RESULTS.md`](docs/RESULTS.md).
+
 **Interactive viewer:** [`docs/viewer.html`](docs/viewer.html) shows each policy's quote side by side with the reference and marks the first wrong output, detection, snapshot arrival and resumption. It covers the five named fault scenarios ([`docs/SCENARIOS.md`](docs/SCENARIOS.md)), and you can vary the snapshot delay from 1 to 20 ms while the missing event stays fixed. It is one static file with no network access. Every value it shows names the exported file and line it comes from ([`docs/VIEWER.md`](docs/VIEWER.md)).
 
 ## Reproduce from a clean checkout

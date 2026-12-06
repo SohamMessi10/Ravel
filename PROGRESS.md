@@ -6,7 +6,7 @@ Status words: **VERIFIED** (command output proves it), **IMPLEMENTED** (written,
 
 ## Phase
 
-Milestone 7: portfolio release. Milestones 1 (timed replay), 2 (fault scenarios), 3 (recovery policies), 4 (historical adapter), 5 (performance study) and 6 (interactive replay) are complete.
+All seven milestones are complete: 1 (timed replay), 2 (fault scenarios), 3 (recovery policies), 4 (historical adapter), 5 (performance study), 6 (interactive replay) and 7 (portfolio release).
 
 ## Completed
 
@@ -90,9 +90,12 @@ Milestone 7: portfolio release. Milestones 1 (timed replay), 2 (fault scenarios)
 
 | Milestone 7.2: README with reproduction commands and an architecture diagram (#73) | VERIFIED | The README's reproduction block, run as written after a fresh `git clone` of the pushed branch: configure, build, `ctest` (100% tests passed out of 27) and `ravel-run`, and the `cmp` loop printed nothing (all twelve canonical files byte-identical to the golden copies). CI passed on the pull request (run 47625167722) |
 
+| Milestone 7.3: results page with every metric linked to its run (#75) | VERIFIED | New `doc_links` and four `results_<scenario>` tests; the two code commits pass on their own (28 and 32 tests) in all presets with clean rebuilds and no warnings. Resolving links against the working directory instead of the linking file broke `doc_links`, and changing one committed summary broke `results_lost_deep_update`. `docs/RESULTS.md` links every published number to a committed run or benchmark file. CI passed (run 47626499255) |
+| **Milestone 7 complete** | VERIFIED | README with the canonical result and clean-checkout reproduction (run from a fresh clone), a Mermaid architecture diagram, CI on macOS and Linux for all presets, and a results page where every public metric links to its committed run, with a test that every link resolves |
+
 ## In progress
 
-- Milestone 7 (`docs/BRIEF.md`): 7.1 CI and 7.2 README are done. Next: a results page where every public metric links to its run, with a test that every relative link in the documentation resolves.
+- Nothing open. All seven milestones of `docs/BRIEF.md` are complete.
 
 ## Open verification items
 
@@ -104,7 +107,7 @@ Milestone 7 (portfolio release). Acceptance: README, architecture diagram, CI, r
 
 1. Done 2026-12-06 (#71): CI on `macos-15` and `ubuntu-24.04`, all three presets, warnings fail the build
 2. Done 2026-12-06 (#73): README with the canonical result, clean-checkout reproduction (run from a fresh clone), an architecture diagram and the benchmark headline, each number linked to its file
-3. Results page: every published metric linked to the committed run or benchmark it came from
+3. Done 2026-12-06 (#75): `docs/RESULTS.md`, committed runs of the named scenarios in `results/runs/` with byte-comparison tests, and `doc_links`
 
 Milestone 6 (interactive replay) finished on 2026-12-06 with #64 (viewer data), #67 (CSP hashing) and #69 (`docs/viewer.html`).
 
@@ -240,6 +243,7 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | `run_replay` decides correct versus latent with `EqualityTracker`, which compares only the price levels changed since the books were last equal | The profile put 97% of the repairing policies' time in full book comparisons; the tracker gives exactly `a == b` because every change to either book is reported to it |
 | Benchmarks report nearest-rank medians and percentiles over measured repetitions after one warm-up, keep every repetition in `repetitions.csv`, and report timer overhead beside per-event latency instead of subtracting it | Nearest-rank values are real samples, so nothing is invented by interpolation; the overhead is a distribution, so subtracting one number from each sample would be wrong |
 | The viewer embeds the exact `trace.csv`, `deliveries.csv` and `summary.json` text for each scenario and snapshot delay, precomputed by `ravel-viewer-data`, and computes no metric itself | The brief requires every displayed value to trace to an exported event or interval; a static page cannot run the engine, and embedding the files' own text makes each value a cell of a file `ravel-run` writes |
+| Published replay results are committed runs (`fixtures/golden/` for the canonical scenario, `results/runs/` for the other named scenarios) without `manifest.json`, each byte-compared with a fresh run in CTest | "Every public metric links to its run" stays true only if the linked files cannot drift from what the code produces; the manifest records the build, which differs between machines |
 | CI runs the three presets on pinned `macos-15` and `ubuntu-24.04` runners, with `actions/checkout` pinned to a release tag and read-only permissions, and fails on any compiler warning | Two compilers (AppleClang, GCC) catch non-portable code; fixed labels keep runs comparable when `-latest` moves; the warning rule matches `tools/verify.sh` |
 | The viewer page is generated (`viewer/` sources plus `ravel-viewer-page`) and the generated `docs/viewer.html` is committed; it shows the five canonical-input scenarios, not the ITCH fixture | The page must be one static file with hashes that match its exact text, so it is built, not hand-edited. The ITCH fixture's events span microseconds and its snapshot delay is 2 µs, so the shared 1–20 ms sweep says nothing about it |
 | SHA-256 and base64 are written in Ravel (`src/sha256.cpp`, `src/encoding.cpp`), not taken from a library | Only the page generator needs them, for CSP hashes of public text, not for security. Each is short and fully pinned down by published test vectors, and the project allows nlohmann/json as its only dependency |
@@ -276,9 +280,13 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `sha256` (RFC 6234 SHA-256 vectors: "abc", the 56-byte two-block message, one million "a") | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `encoding` (RFC 4648 base64 vectors; bytes above 0x7f and the `+` `/` characters; the CSP hash-source for "abc") | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `page` (policy hashes of the exact style and script; no `<`, `>` or `&` in the data block; round trip to the original files with each text stored once; rejected element-ending text and bad markers; the real page sources contain no URLs, inline handlers, style attributes, `innerHTML` or network calls) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `doc_links` (the link parser on a sample with fences, anchors and URLs; every relative link in README.md and docs/*.md resolves from its own file) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `results_<scenario>` for the four named scenarios besides the canonical one (`ravel-run` output byte-identical to `results/runs/<scenario>/`) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-12-06: branch `docs/results` (#75): 28 and 32 tests for the two code commits, each checked alone, in all presets with clean rebuilds and no warnings; both mutations caught; CI run 47626499255 passed.
 
 - 2026-12-06: branch `docs/readme` (#73): the README reproduction block passed from a fresh clone of the branch (100% tests passed out of 27, `cmp` silent); CI run 47625167722 passed.
 
