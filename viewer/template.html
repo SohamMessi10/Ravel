@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="@CSP@">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Ravel replay viewer</title>
+<style>@STYLE@</style>
+</head>
+<body>
+<header>
+  <h1>Ravel replay viewer</h1>
+  <p class="lede">What each consumer published while a feed event was missing. Every value on this page is a cell of a file <code>ravel-run</code> exported; each one names its file and line.</p>
+</header>
+<main>
+  <section class="controls" aria-label="Controls">
+    <label>Scenario <select id="scenario"></select></label>
+    <label class="delay">Snapshot delay <input id="delay" type="range" min="0" max="0" step="1" value="0"> <output id="delay-value"></output></label>
+    <div class="transport">
+      <button id="back" type="button" title="Previous event (Left arrow)">&#9664; Step</button>
+      <button id="play" type="button" title="Play or pause (Space)">Play</button>
+      <button id="forward" type="button" title="Next event (Right arrow)">Step &#9654;</button>
+    </div>
+    <label class="scrub">Event <input id="scrub" type="range" min="0" max="0" step="1" value="0"> <output id="scrub-value"></output></label>
+  </section>
+  <p id="scenario-info" class="info"></p>
+  <section aria-label="Timeline">
+    <h2>Timeline</h2>
+    <div id="timeline" class="timeline"></div>
+    <ul class="legend">
+      <li><span class="swatch st-CORRECT"></span>correct</li>
+      <li><span class="swatch st-LATENT"></span>latent (book differs, quote right)</li>
+      <li><span class="swatch st-WRONG"></span>wrong quote published</li>
+      <li><span class="swatch st-WITHHELD"></span>withheld</li>
+    </ul>
+  </section>
+  <section aria-label="Books at the cursor">
+    <h2>At <span id="cursor-time"></span></h2>
+    <div id="books" class="books"></div>
+    <h3>Trace rows at this time</h3>
+    <ol id="rows" class="rows"></ol>
+  </section>
+  <section aria-label="Run summary">
+    <h2>Run summary</h2>
+    <div class="table-wrap"><table id="summary"></table></div>
+  </section>
+</main>
+<footer id="provenance" class="info"></footer>
+<script type="application/json" id="ravel-data">@DATA@</script>
+<script>@SCRIPT@</script>
+</body>
+</html>
