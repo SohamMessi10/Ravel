@@ -76,9 +76,12 @@ Milestone 5: performance study. Milestones 1 (timed replay), 2 (fault scenarios)
 
 | Milestone 5.1: release-mode benchmark harness and baseline (#60) | VERIFIED | New `bench_tests` and `bench_smoke`; the two code commits pass on their own (20 and 21 tests) in all presets with clean rebuilds and no warnings. Rounding the nearest rank down broke `bench_tests`, and skipping the tape's last event in the timed loop broke `bench_smoke`. The baseline on the full 2019-12-30 AAPL tape (1609147 events; 10 repetitions, 3 for each replay) passed every per-repetition check and is committed in `results/bench/baseline-2026-12-05/` |
 
+| Milestone 5.2: profiled optimization, compare only changed price levels (#62) | VERIFIED | `sample` put 97.0% of retransmit replay samples (50,333 of 51,865) on the full `book == reference` at `replay.cpp:346`. New `book_diff` test; the two code commits pass on their own (22 and 22 tests) in all presets with clean rebuilds and no warnings. Accepting a level present in only one book (b's side) broke `book_diff`, and not reporting reference changes broke `replay_tests`. Old and new `ravel-run` outputs are byte-identical on the first 20,000 AAPL events for all four policies. Medians on the full day: retransmit 232297 ms → 8281 ms (28.0×), snapshot + replay 221907 → 8942 ms (24.8×), naive 12535 → 2217 ms, gap-aware 4643 → 1616 ms, `book_apply` (unchanged code) 205 → 200 ms (`docs/BENCHMARKS.md`) |
+| **Milestone 5 complete** | VERIFIED | A reproducible release-mode benchmark (`ravel-bench`, `docs/BENCHMARKS.md`) and one profiled optimization, with raw repetitions, hardware, compiler flags, workload size and before/after results in `results/bench/`, and every correctness check passing |
+
 ## In progress
 
-- Milestone 5.2: profile the release build on the baseline workload, make one optimization, and compare it with `results/bench/baseline-2026-12-05/` under the same scenario and repetitions.
+- Nothing open. Milestone 5 is complete. Next is milestone 6, the interactive replay viewer (`docs/BRIEF.md`).
 
 ## Open verification items
 
@@ -89,7 +92,7 @@ Milestone 5: performance study. Milestones 1 (timed replay), 2 (fault scenarios)
 Milestone 5 (performance study). Acceptance: a reproducible release-mode benchmark and one profiled optimization; publish raw repetitions, hardware, compiler flags, workload size, before/after performance and passing correctness checks.
 
 1. Done 2026-12-05 (#60): `ravel-bench` (`docs/BENCHMARKS.md`) and the baseline in `results/bench/baseline-2026-12-05/`
-2. Profile the baseline workload in the release build, choose one hotspot from the profile, optimize it with every test still passing, and publish the after result beside the baseline
+2. Done 2026-12-05 (#62): the profile found full book comparisons; `EqualityTracker` compares only changed levels; after result in `results/bench/equality-tracker-2026-12-05/`
 
 Milestone 4 (historical adapter) finished on 2026-12-04 with #52, #54, #56 and #58 (ITCH 5.0 facts, decoder, hand-written fixture, streaming extract, recorded tape replay). LOBSTER was dropped on 2026-12-01 because its documentation and samples are behind a sign-in.
 
@@ -161,6 +164,7 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | `std::chrono::steady_clock` is "a monotonic clock" whose time between ticks is constant, "most suitable for measuring intervals"; `is_steady` is always true. `high_resolution_clock` may be an alias of `system_clock`, which is not monotonic | https://en.cppreference.com/w/cpp/chrono/steady_clock, https://en.cppreference.com/w/cpp/chrono/high_resolution_clock |
 | macOS `getrusage(RUSAGE_SELF, …)`: `ru_maxrss` is "the maximum resident set size utilized (in bytes)"; `<sys/resource.h>` marks every field except `ru_utime`/`ru_stime` as implementation defined | macOS SDK man page `usr/share/man/man2/getrusage.2` and header `usr/include/sys/resource.h` (Command Line Tools SDK) |
 | `sysctl -n` prints values without names; `sw_vers` with no options prints ProductName, ProductVersion and BuildVersion | macOS SDK man pages `man8/sysctl.8` and `man1/sw_vers.1` |
+| `sample <pid> [duration [samplingInterval]] -file <path>`: suspends the process at each interval (default 1 ms), records every thread's call stack, and reports a call tree; duration in seconds, default 10 | macOS SDK man page `man1/sample.1` |
 | `add_test(NAME … COMMAND … [WORKING_DIRECTORY <dir>])`; without it the test runs in `CMAKE_CURRENT_BINARY_DIR` | https://cmake.org/cmake/help/latest/command/add_test.html |
 | `is_number_integer()` is true for signed and unsigned integers and false for floats; `is_number_unsigned()` is true only for unsigned; `get<int64_t>()` on a float truncates and does not check range | https://json.nlohmann.me/api/basic_json/is_number_integer/, https://json.nlohmann.me/api/basic_json/get/ |
 
@@ -201,6 +205,7 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | ITCH input framing: 2-byte big-endian length + one message; replace = cancel + add at the back of the level; Ravel sequence numbers; ITCH timestamps; Price(4) ticks of $0.0001 (`docs/ITCH.md`) | The spec defines payloads only; it gives the replacement a new reference with no queue position, and ITCH payloads carry no sequence numbers |
 | `tools/verify.sh` and `tools/mutate.sh`; each round is one script that stops at the first failure | One command and a short paste per round; a mutation check always restores the file |
 | Scenario schema 2 adds a required `input.format` (`commands` or `event_tape`); schema 1 files stay valid and mean commands. A recorded tape is used as given (no matcher), and `summary.json` gets a `provenance` object only for event tapes | Existing scenarios, golden outputs and manifests are unchanged; recorded and simulated fields are separated where the results are read |
+| `run_replay` decides correct versus latent with `EqualityTracker`, which compares only the price levels changed since the books were last equal | The profile put 97% of the repairing policies' time in full book comparisons; the tracker gives exactly `a == b` because every change to either book is reported to it |
 | Benchmarks report nearest-rank medians and percentiles over measured repetitions after one warm-up, keep every repetition in `repetitions.csv`, and report timer overhead beside per-event latency instead of subtracting it | Nearest-rank values are real samples, so nothing is invented by interpolation; the overhead is a distribution, so subtracting one number from each sample would be wrong |
 | Benchmark results are committed in `results/bench/<name>/` with the scenario used; their paths are relative to the repository root | Published numbers must link to a run, and relative paths keep home directories out of the repository |
 | ITCH is decoded as a stream (`ItchDecoder`); recorded days and their extracts stay in `~/ravel-data`, outside the repository | A day is 8.25 GB decompressed, too large for memory; the data is Nasdaq's, so the repository keeps only the hand-written fixture and its expected extract |
@@ -229,9 +234,12 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `recorded_determinism` (two `ravel-run` passes on `itch_fixture_lost_add` give byte-identical outputs) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `bench_tests` (nearest-rank percentiles on 1..10 and 1..1000, a single sample, bad ranks; distributions of unsorted samples; book fingerprints of empty, equal, reordered and reduced books) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `bench_smoke` (`ravel-bench` on `itch_fixture_lost_add`, 2 repetitions and 1 per replay: every per-repetition check passes and both outputs are written; times not checked) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `book_diff` (a level in one book only, in both, in neither; queue order; wholesale replacement; agreement with `a == b` at each of 4,000 random steps with missed events and replaced books) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-12-05: branch `perf/equality-tracker` (#62): 22 and 22 tests for the two code commits, each checked alone, in all presets with clean rebuilds and no warnings; both mutations caught; old and new `ravel-run` byte-identical on the first 20,000 AAPL events; the after benchmark passed every per-repetition check.
 
 - 2026-12-05: branch `bench/harness` (#60): 20 and 21 tests for the two code commits, each checked alone, in all presets with clean rebuilds and no warnings; both mutations caught; the AAPL baseline passed every per-repetition check.
 
