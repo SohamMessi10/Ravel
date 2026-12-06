@@ -102,6 +102,8 @@ add_library(ravel-page STATIC src/page.cpp)
 target_link_libraries(ravel-page PUBLIC ravel-web PRIVATE nlohmann_json::nlohmann_json)
 add_executable(page-test tests/page_test.cpp)
 target_link_libraries(page-test PRIVATE ravel-page ravel-viewer nlohmann_json::nlohmann_json)
+add_executable(ravel-viewer-page src/page_main.cpp)
+target_link_libraries(ravel-viewer-page PRIVATE ravel-page ravel-io)
 
 enable_testing()
 add_test(NAME engine_tests COMMAND ravel-test)
