@@ -93,6 +93,11 @@ add_library(ravel-viewer STATIC src/viewer_data.cpp)
 target_link_libraries(ravel-viewer PUBLIC ravel-io ravel-replay ravel-scenario PRIVATE nlohmann_json::nlohmann_json)
 add_executable(viewer-data-test tests/viewer_data_test.cpp)
 target_link_libraries(viewer-data-test PRIVATE ravel-viewer nlohmann_json::nlohmann_json)
+add_library(ravel-web STATIC src/sha256.cpp src/encoding.cpp)
+add_executable(sha256-test tests/sha256_test.cpp)
+target_link_libraries(sha256-test PRIVATE ravel-web)
+add_executable(encoding-test tests/encoding_test.cpp)
+target_link_libraries(encoding-test PRIVATE ravel-web)
 
 enable_testing()
 add_test(NAME engine_tests COMMAND ravel-test)
@@ -114,6 +119,8 @@ add_test(NAME recovery_acceptance COMMAND recovery-acceptance-test ${CMAKE_CURRE
 add_test(NAME bench_tests COMMAND bench-test)
 add_test(NAME book_diff COMMAND book-diff-test)
 add_test(NAME viewer_data COMMAND viewer-data-test ${CMAKE_CURRENT_SOURCE_DIR})
+add_test(NAME sha256 COMMAND sha256-test)
+add_test(NAME encoding COMMAND encoding-test)
 add_test(NAME bench_smoke COMMAND ravel-bench scenarios/itch_fixture_lost_add.json 2 1 ${CMAKE_CURRENT_BINARY_DIR}/bench_smoke smoke WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
 # The canonical run's outputs must stay byte-identical to the reviewed golden copies.
