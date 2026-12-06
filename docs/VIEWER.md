@@ -2,6 +2,43 @@
 
 Milestone 6 is a browser viewer for replay runs. The rule it follows is the brief's: every plotted figure and every displayed value must trace to an exported event or interval. So the viewer computes nothing of its own. It shows cells of the same `trace.csv`, `deliveries.csv` and `summary.json` that `ravel-run` writes, and says which file and row each value comes from.
 
+## The page
+
+`docs/viewer.html` is one static file: no network requests, no CDN, and its data embedded. Open it from a local server:
+
+~~~sh
+/usr/bin/python3 -m http.server 8765 --bind 127.0.0.1 --directory docs
+~~~
+
+Then go to `http://127.0.0.1:8765/viewer.html`. The page makes no requests, so opening the file straight from disk should work too, but only the local-server route has been checked.
+
+- **Controls:** a scenario selector (the five named scenarios), a snapshot-delay slider (1–20 ms, starting at the scenario file's 12 ms), Play/Pause, Step back and forward (arrow keys, Space), and an event slider. The cursor moves over the distinct times of the trace rows, so every position is an exported event. Clicking the timeline moves to the last event at or before the click. Changing the delay keeps the cursor at the same time.
+- **Timeline:** one band per run of trace rows in the same state, each holding until the next row ([SEMANTICS.md](SEMANTICS.md) §3). Hovering a band names its `trace.csv` lines. The markers are:
+  - first wrong output (`summary.json` `run.first_wrong_ns`);
+  - gap detected (`run.gaps[k].detected_ns`);
+  - publication resumed (`run.gaps[k].trusted_ns`);
+  - snapshot arrival (trace rows of class `snapshot`).
+- **At the cursor:** the reference and each policy's published bid, ask and status, from the row in effect at that time. Each card shows the row's `trace.csv` line number and full text. The spread is shown as ask − bid of those two cells, and is the only derived value on the page. All the trace rows at that exact time are listed.
+- **Run summary:** wrong, withheld, latent and correct time and the gap outcomes from `summary.json` `run`. A policy whose files are identical at every delay is marked as such.
+
+Rebuild the page from the repository root after a change to `viewer/` or to the engine:
+
+~~~sh
+build/release/ravel-viewer-data /tmp/viewer_data.json $(git rev-parse --short HEAD) 1000000 20000000 1000000 scenarios/canonical_lost_cancel.json scenarios/harmless_duplicate.json scenarios/self_healing_reorder.json scenarios/lost_deep_update.json scenarios/undetectable_final_loss.json
+build/release/ravel-viewer-page /tmp/viewer_data.json viewer docs/viewer.html
+~~~
+
+The ITCH fixture scenario is not on the page. Its snapshot delay is 2 µs and its events span microseconds, so a 1–20 ms sweep says nothing about it.
+
+`ravel-viewer-page` stores each distinct file text once. The five scenarios at 20 delays are 2,136,178 bytes of data and give a 461,739-byte page. `page` (CTest) checks:
+- the policy hashes;
+- that `<`, `>` and `&` never appear in the data block;
+- the round trip to the original files, and that each text is stored once;
+- the rejection of text that would end an element early, and of bad markers;
+- that the page sources contain no URLs, inline handlers, style attributes, `innerHTML` or network calls.
+
+The page was checked in Chrome. Stepping, the delay slider, Play, the scenario selector and the summaries all worked, with no console errors. The hand-checked numbers appeared: canonical snapshot + replay withheld for 12 ms at 12 ms and for 4 ms at 4 ms; `lost_deep_update` naive latent for 37 ms.
+
 ## Data
 
 `ravel-viewer-data` runs each scenario once per snapshot delay in a sweep and writes everything the viewer needs into one JSON file:
