@@ -1,0 +1,7 @@
+# Recorded by the benchmark script; sysctl and sw_vers output as printed.
+ProductName:		macOS
+ProductVersion:		15.5
+BuildVersion:		24F74
+machdep.cpu.brand_string: Apple M3
+hw.ncpu: 8
+hw.memsize: 17179869184

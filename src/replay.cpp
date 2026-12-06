@@ -1,4 +1,5 @@
 #include "replay.hpp"
+#include "book_diff.hpp"
 #include "random.hpp"
 #include <algorithm>
 #include <map>
@@ -228,6 +229,12 @@ RunResult run_replay(const std::vector<Event>& tape, const std::vector<Delivery>
     Summary& sum = out.summary;
     sum.policy = policy;
     sum.observation_end = sc.observation_end;
+    // Every change to the reference or the consumer's book is reported to the tracker, so a correct
+    // versus latent decision compares only the levels changed since the books were last equal.
+    EqualityTracker tracker;
+    auto touch_applied = [&](Seq before) {
+        for (Seq s = before + 1; s <= receiver.applied; ++s) tracker.touch(tape[s - 1]);
+    };
 
     // A snapshot captures the reference as it stands now and arrives after the snapshot delay.
     auto request_snapshot = [&](Time now) {
@@ -257,8 +264,10 @@ RunResult run_replay(const std::vector<Event>& tape, const std::vector<Delivery>
         const bool was_withheld = gap_aware && !receiver.fresh();
         std::string action;
         if (key.cls == EventClass::source) {
-            reference.apply(tape[item.index]);
-            source_seq = tape[item.index].seq;
+            const Event& e = tape[item.index];
+            reference.apply(e);
+            tracker.touch(e.order.side, e.order.price);
+            source_seq = e.seq;
             action = "source";
         } else if (key.cls == EventClass::delivery && !gap_aware) {
             // A mutation that does not fit the naive book is skipped and counted (SEMANTICS.md section 13).
@@ -270,11 +279,13 @@ RunResult run_replay(const std::vector<Event>& tape, const std::vector<Delivery>
                 ++sum.rejected_mutations;
                 action = "rejected";
             }
+            tracker.touch(tape[item.index]);
             naive_high = std::max(naive_high, tape[item.index].seq);
         } else if (key.cls == EventClass::delivery) {
             const Seq before = receiver.applied;
             const Event& e = tape[item.index];
             const Receipt receipt = receiver.receive(e);
+            touch_applied(before);
             action = receiver.applied > before ? "applied" : e.seq <= before ? "duplicate_ignored" : "buffered";
             if (receipt == Receipt::overflow) {
                 ++sum.buffer_overflows;
@@ -291,7 +302,8 @@ RunResult run_replay(const std::vector<Event>& tape, const std::vector<Delivery>
             outstanding.erase(key.seq);
             const Seq before = receiver.applied;
             const Receipt receipt = receiver.receive(tape[item.index]);
-            action = receipt == Receipt::overflow      ? "retransmission_overflow_dropped"
+            touch_applied(before);
+            action = receipt == Receipt::overflow     ? "retransmission_overflow_dropped"
                    : receiver.applied > before         ? "retransmission_applied"
                    : receipt == Receipt::duplicate     ? "retransmission_duplicate"
                                                        : "retransmission_buffered";
@@ -300,6 +312,7 @@ RunResult run_replay(const std::vector<Event>& tape, const std::vector<Delivery>
         } else if (key.cls == EventClass::snapshot) {
             snapshot_pending = false;
             if (receiver.restore(*item.snapshot)) {
+                tracker.touch_all();  // the whole book was replaced
                 action = "snapshot_installed";
             } else {
                 ++sum.stale_snapshots;
@@ -343,7 +356,7 @@ RunResult run_replay(const std::vector<Event>& tape, const std::vector<Delivery>
             row.ask = book.best_ask();
             row.status = row.bid && row.ask ? Status::publishing : Status::one_sided;
             if (row.bid != row.ref_bid || row.ask != row.ref_ask) row.state = State::wrong;
-            else row.state = book == reference ? State::correct : State::latent;
+            else row.state = tracker.equal(book, reference) ? State::correct : State::latent;
         }
         out.trace.push_back(std::move(row));
     }

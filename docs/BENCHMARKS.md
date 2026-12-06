@@ -47,3 +47,29 @@ The baseline input is the full 2019-12-30 AAPL extract from Nasdaq's sample day 
 ## Results
 
 Each result directory under `results/bench/` holds `bench.json`, `repetitions.csv`, `hardware.txt` and the scenario used.
+
+## Profiled optimization: compare only the changed price levels
+
+**Profile.** In the baseline (`results/bench/baseline-2026-12-05/`), the two repairing policies took about 18 times as long as naive: 232 s and 222 s per replay against 12.5 s. Apple's `sample` ran on `ravel-run` with the release flags plus `-g`. It sampled the full-day replay under the retransmit policy every 1 ms for 60 s (`results/bench/profile-2026-12-05/sample-excerpt.txt`). The results:
+
+- 50,333 of 51,865 samples (97.0%) were at `replay.cpp:346`, the `book == reference` that decides whether a published quote is correct or latent. It compares every price level of both books after every processed item. Both books are equal for almost the whole day, so each comparison ran to the end.
+- 1,012 samples (2.0%) rebuilt the reference for reconstruction checks.
+
+**Change.** `EqualityTracker` (`src/book_diff.hpp`) is told the price level of every change to either book; a snapshot installation marks everything. At a comparison it checks only the levels touched since the books were last found equal. Every other level is unchanged in both books, so the answer is still exactly `a == b`. When they are equal, the touched set is cleared.
+
+**Correctness.**
+- `book_diff` checks the tracker against `a == b` at each of 4,000 random steps with missed, reordered and replaced books.
+- Every existing test, golden output and hand check passes unchanged.
+- The old and new `ravel-run` give byte-identical `trace.csv`, `deliveries.csv` and `summary.json` for all four policies on the first 20,000 AAPL events.
+
+**Result.** Medians on the same machine, scenario and repetition counts as the baseline (`results/bench/equality-tracker-2026-12-05/`):
+
+| Workload | Before (ms) | After (ms) | Speedup |
+|---|---:|---:|---:|
+| `replay_retransmit` | 232297 | 8281 | 28.0× |
+| `replay_snapshot_replay` | 221907 | 8942 | 24.8× |
+| `replay_naive` | 12535 | 2217 | 5.6× |
+| `replay_gap_aware` | 4643 | 1616 | 2.8× |
+| `book_apply` (code unchanged) | 205 | 200 | 1.0× |
+
+`book_apply` runs no changed code, so its difference shows the run-to-run noise.
