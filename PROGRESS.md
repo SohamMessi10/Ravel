@@ -93,13 +93,15 @@ All seven milestones are complete: 1 (timed replay), 2 (fault scenarios), 3 (rec
 | Milestone 7.3: results page with every metric linked to its run (#75) | VERIFIED | New `doc_links` and four `results_<scenario>` tests; the two code commits pass on their own (28 and 32 tests) in all presets with clean rebuilds and no warnings. Resolving links against the working directory instead of the linking file broke `doc_links`, and changing one committed summary broke `results_lost_deep_update`. `docs/RESULTS.md` links every published number to a committed run or benchmark file. CI passed (run 47626499255) |
 | **Milestone 7 complete** | VERIFIED | README with the canonical result and clean-checkout reproduction (run from a fresh clone), a Mermaid architecture diagram, CI on macOS and Linux for all presets, and a results page where every public metric links to its committed run, with a test that every link resolves |
 
+| Release: MIT licence, public viewer, last open check (#77) | VERIFIED | `LICENSE` (MIT, Soham Chavan). GitHub Pages serves `docs/` from `main`; the published `viewer.html` at https://sohammessi10.github.io/Ravel/viewer.html is byte-identical to `docs/viewer.html`. Commit `0c522bd` (PR #11) tested on its own: make clean then make test passed (100% tests passed out of 1). CI passed (run 47627454307) |
+
 ## In progress
 
-- Nothing open. All seven milestones of `docs/BRIEF.md` are complete.
+- Nothing open. All seven milestones of `docs/BRIEF.md` are complete, and the repository is released under MIT with the viewer public.
 
 ## Open verification items
 
-- The PR #11 description says commit `0c522bd` was tested on its own (`make test` 1/1), but that output was never pasted. This is not verified until it is run: `git switch --detach 0c522bd && make clean && make test`, then `git switch main`.
+- None. The `0c522bd` item from PR #11 was run on 2026-12-06: make clean then make test passed (100% tests passed out of 1).
 
 ## Next
 
@@ -196,6 +198,9 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | Runner labels `macos-15` (arm64; image macOS 15.8.2 with CMake 4.5.1, Xcode 16.4 default, Clang 17.0.0) and `ubuntu-24.04` (CMake 3.31.6, GNU C++ 12.4/13.3/14.2, make 4.3); `macos-latest` maps to macOS 26 and `ubuntu-latest` is announced to move to 26.04, so fixed labels are used | https://docs.github.com/en/actions/reference/runners/github-hosted-runners, https://github.com/actions/runner-images |
 | `gh run list --branch --limit --json databaseId --jq`; `gh run watch <run-id> --exit-status --compact`; `gh run view <run-id> --log-failed` | https://cli.github.com/manual/gh_run_list, https://cli.github.com/manual/gh_run_watch, https://cli.github.com/manual/gh_run_view |
 | `cmake --build --preset <p> --parallel [<jobs>]` (3.12); without a count the build tool's default is used | https://cmake.org/cmake/help/latest/manual/cmake.1.html |
+| MIT licence text and the template line "Copyright <YEAR> <COPYRIGHT HOLDER>" | https://opensource.org/license/mit |
+| Pages REST: `POST /repos/{owner}/{repo}/pages` with `source.branch` and `source.path` (`/` or `/docs`) and `build_type` `legacy` (built from a branch) or `workflow`; `GET` returns `html_url` and `status` (`built`, `building`, `errored`, null); needs an administrator, maintainer or the Pages permission; a site can publish from a branch's `/docs` folder, rebuilt on each push to it | https://docs.github.com/en/rest/pages/pages, https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site |
+| `gh api -X <method>`, `-f key=value` (string), `-F key=value` (typed); nested fields as `key[subkey]=value`; adding fields switches the method to POST | https://cli.github.com/manual/gh_api |
 | Mermaid on GitHub: a fenced code block with the `mermaid` identifier renders in issues, discussions, pull requests, wikis and Markdown files; flowchart syntax `flowchart LR`, `id["text"]`, `id[("text")]` (cylinder), `subgraph id [title] … end`, and a lowercase `end` inside a label breaks the chart | https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams, https://mermaid.js.org/syntax/flowchart.html |
 | Workflow badge: `https://github.com/OWNER/REPOSITORY/actions/workflows/WORKFLOW-FILE/badge.svg` | https://docs.github.com/en/actions/how-tos/monitor-workflows/add-a-status-badge |
 | `git clone --branch <name>` sets the new HEAD to that branch; `--depth <n>` makes a shallow clone | https://git-scm.com/docs/git-clone |
@@ -243,6 +248,7 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | `run_replay` decides correct versus latent with `EqualityTracker`, which compares only the price levels changed since the books were last equal | The profile put 97% of the repairing policies' time in full book comparisons; the tracker gives exactly `a == b` because every change to either book is reported to it |
 | Benchmarks report nearest-rank medians and percentiles over measured repetitions after one warm-up, keep every repetition in `repetitions.csv`, and report timer overhead beside per-event latency instead of subtracting it | Nearest-rank values are real samples, so nothing is invented by interpolation; the overhead is a distribution, so subtracting one number from each sample would be wrong |
 | The viewer embeds the exact `trace.csv`, `deliveries.csv` and `summary.json` text for each scenario and snapshot delay, precomputed by `ravel-viewer-data`, and computes no metric itself | The brief requires every displayed value to trace to an exported event or interval; a static page cannot run the engine, and embedding the files' own text makes each value a cell of a file `ravel-run` writes |
+| MIT licence, copyright Soham Chavan; the viewer is published with GitHub Pages from `main:/docs` (branch build), and the published file is checked byte for byte against the repository copy | The licence was decided at the start; a public URL lets a reader use the viewer without cloning, and the byte check shows that the Pages build did not alter the page |
 | Published replay results are committed runs (`fixtures/golden/` for the canonical scenario, `results/runs/` for the other named scenarios) without `manifest.json`, each byte-compared with a fresh run in CTest | "Every public metric links to its run" stays true only if the linked files cannot drift from what the code produces; the manifest records the build, which differs between machines |
 | CI runs the three presets on pinned `macos-15` and `ubuntu-24.04` runners, with `actions/checkout` pinned to a release tag and read-only permissions, and fails on any compiler warning | Two compilers (AppleClang, GCC) catch non-portable code; fixed labels keep runs comparable when `-latest` moves; the warning rule matches `tools/verify.sh` |
 | The viewer page is generated (`viewer/` sources plus `ravel-viewer-page`) and the generated `docs/viewer.html` is committed; it shows the five canonical-input scenarios, not the ITCH fixture | The page must be one static file with hashes that match its exact text, so it is built, not hand-edited. The ITCH fixture's events span microseconds and its snapshot delay is 2 µs, so the shared 1–20 ms sweep says nothing about it |
@@ -285,6 +291,8 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-12-06: branch `release/licence-pages` (#77): 32 tests in all presets with clean rebuilds and no warnings; Pages copy of `viewer.html` byte-identical to `docs/viewer.html`; `0c522bd`: make clean then make test passed (100% tests passed out of 1); CI run 47627454307 passed.
 
 - 2026-12-06: branch `docs/results` (#75): 28 and 32 tests for the two code commits, each checked alone, in all presets with clean rebuilds and no warnings; both mutations caught; CI run 47626499255 passed.
 
