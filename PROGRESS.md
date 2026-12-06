@@ -6,7 +6,7 @@ Status words: **VERIFIED** (command output proves it), **IMPLEMENTED** (written,
 
 ## Phase
 
-Milestone 4: historical adapter. Milestones 1 (timed replay), 2 (fault scenarios) and 3 (recovery policies) are complete.
+Milestone 5: performance study. Milestones 1 (timed replay), 2 (fault scenarios), 3 (recovery policies) and 4 (historical adapter) are complete.
 
 ## Completed
 
@@ -72,10 +72,13 @@ Milestone 4: historical adapter. Milestones 1 (timed replay), 2 (fault scenarios
 | Milestone 4.4a: stream recorded ITCH days and extract one instrument (#56) | VERIFIED | New `itch_stream` and `itch_extract` tests; each of the two code commits passes on its own (15 and 16 tests) in all presets with clean rebuilds and no warnings. Replacing a buffered partial message instead of appending to it made `itch_stream` fail, and writing reduce as cancel made `itch_extract` fail. Nasdaq's 2019-12-30 sample day decoded with no rejection: 268744780 messages, `input_bytes` 8251407909 (equal to the decompressed size), AAPL locate 13, 1609147 AAPL events |
 
 | Milestone 4.4b: replay recorded event tapes with simulated delivery (#58) | VERIFIED | New `event_tape`, `recorded_replay` and `recorded_determinism` tests; the three code commits pass on their own (17, 17 and 19 tests) in all presets with clean rebuilds and no warnings. Three mutations were caught: reading reduce as execute broke `event_tape`, ignoring the input format broke `scenario_tests`, and dropping seq 3 instead of 2 broke `recorded_replay`. The first 20,000 AAPL events of 2019-12-30 replayed under all four policies with seeded drops (11 gaps), and every repair's reconstruction check passed (outputs in `~/ravel-data/runs`) |
+| **Milestone 4 complete** | VERIFIED | One documented feed format (ITCH 5.0, `docs/ITCH.md`), one redistributable hand-written fixture with hand-checked book states, and a user-supplied recorded day decoded with every unsupported message type counted; recorded and simulated fields are labelled in `summary.json` |
+
+| Milestone 5.1: release-mode benchmark harness and baseline (#60) | VERIFIED | New `bench_tests` and `bench_smoke`; the two code commits pass on their own (20 and 21 tests) in all presets with clean rebuilds and no warnings. Rounding the nearest rank down broke `bench_tests`, and skipping the tape's last event in the timed loop broke `bench_smoke`. The baseline on the full 2019-12-30 AAPL tape (1609147 events; 10 repetitions, 3 for each replay) passed every per-repetition check and is committed in `results/bench/baseline-2026-12-05/` |
 
 ## In progress
 
-- Nothing open. Milestone 4 is complete. Next is milestone 5 (`docs/BRIEF.md`).
+- Milestone 5.2: profile the release build on the baseline workload, make one optimization, and compare it with `results/bench/baseline-2026-12-05/` under the same scenario and repetitions.
 
 ## Open verification items
 
@@ -83,13 +86,12 @@ Milestone 4: historical adapter. Milestones 1 (timed replay), 2 (fault scenarios
 
 ## Next
 
-Milestone 4 (historical adapter), one issue per reviewable unit. Acceptance: verify known book states or agreement with an independent decoder; count unsupported events; separate recorded from simulated fields.
+Milestone 5 (performance study). Acceptance: a reproducible release-mode benchmark and one profiled optimization; publish raw repetitions, hardware, compiler flags, workload size, before/after performance and passing correctness checks.
 
-1. Done 2026-12-01: the ITCH 5.0 facts are under "Verified facts" (read from the PDF with `pdftotext -layout`). The spec defines message payloads only, not a file framing, so the adapter's input framing is a Ravel decision to make and document in 4.2. LOBSTER was dropped on 2026-12-01: lobsterdata.com is now a sign-in portal, its old documentation URLs load an empty app, and samples go only to approved accounts.
-2. Done 2026-12-02 (#52): `decode_itch` in `src/itch.hpp`, documented in `docs/ITCH.md`
-3. Done 2026-12-03 (#54): `fixtures/itch/hand_session.hex`, hand check in `docs/ITCH.md`
-4. Done 2026-12-04 (#56): streaming `ItchDecoder` and `ravel-itch-extract`; AAPL extracted from Nasdaq's 2019-12-30 sample day (kept outside the repository in `~/ravel-data`)
-5. Done 2026-12-04 (#58): schema 2 scenarios read a recorded `event_tape`; `summary.json` labels recorded and simulated fields; `scenarios/itch_fixture_lost_add.json` is hand-checked in `docs/ITCH.md`
+1. Done 2026-12-05 (#60): `ravel-bench` (`docs/BENCHMARKS.md`) and the baseline in `results/bench/baseline-2026-12-05/`
+2. Profile the baseline workload in the release build, choose one hotspot from the profile, optimize it with every test still passing, and publish the after result beside the baseline
+
+Milestone 4 (historical adapter) finished on 2026-12-04 with #52, #54, #56 and #58 (ITCH 5.0 facts, decoder, hand-written fixture, streaming extract, recorded tape replay). LOBSTER was dropped on 2026-12-01 because its documentation and samples are behind a sign-in.
 
 ## Known bugs
 
@@ -156,6 +158,10 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | `gh issue list` without `--search` lists through the API, so a just-created issue appears at once; `--search` goes through GitHub search, which missed a just-created issue on 2026-12-04 (observed) | https://cli.github.com/manual/gh_issue_list |
 | `std::from_chars` (integers): on success `ptr` points at the first character not matching and `ec` is value-initialized; no match gives `errc::invalid_argument`; out of range gives `errc::result_out_of_range`; only `-` is recognized as a sign, and only for signed types | https://en.cppreference.com/w/cpp/utility/from_chars |
 | Homebrew `poppler` 26.11.0 has an arm64 Sequoia bottle and provides `pdftotext` and `pdftoppm` | https://formulae.brew.sh/formula/poppler |
+| `std::chrono::steady_clock` is "a monotonic clock" whose time between ticks is constant, "most suitable for measuring intervals"; `is_steady` is always true. `high_resolution_clock` may be an alias of `system_clock`, which is not monotonic | https://en.cppreference.com/w/cpp/chrono/steady_clock, https://en.cppreference.com/w/cpp/chrono/high_resolution_clock |
+| macOS `getrusage(RUSAGE_SELF, …)`: `ru_maxrss` is "the maximum resident set size utilized (in bytes)"; `<sys/resource.h>` marks every field except `ru_utime`/`ru_stime` as implementation defined | macOS SDK man page `usr/share/man/man2/getrusage.2` and header `usr/include/sys/resource.h` (Command Line Tools SDK) |
+| `sysctl -n` prints values without names; `sw_vers` with no options prints ProductName, ProductVersion and BuildVersion | macOS SDK man pages `man8/sysctl.8` and `man1/sw_vers.1` |
+| `add_test(NAME … COMMAND … [WORKING_DIRECTORY <dir>])`; without it the test runs in `CMAKE_CURRENT_BINARY_DIR` | https://cmake.org/cmake/help/latest/command/add_test.html |
 | `is_number_integer()` is true for signed and unsigned integers and false for floats; `is_number_unsigned()` is true only for unsigned; `get<int64_t>()` on a float truncates and does not check range | https://json.nlohmann.me/api/basic_json/is_number_integer/, https://json.nlohmann.me/api/basic_json/get/ |
 
 ## Decisions
@@ -195,6 +201,8 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | ITCH input framing: 2-byte big-endian length + one message; replace = cancel + add at the back of the level; Ravel sequence numbers; ITCH timestamps; Price(4) ticks of $0.0001 (`docs/ITCH.md`) | The spec defines payloads only; it gives the replacement a new reference with no queue position, and ITCH payloads carry no sequence numbers |
 | `tools/verify.sh` and `tools/mutate.sh`; each round is one script that stops at the first failure | One command and a short paste per round; a mutation check always restores the file |
 | Scenario schema 2 adds a required `input.format` (`commands` or `event_tape`); schema 1 files stay valid and mean commands. A recorded tape is used as given (no matcher), and `summary.json` gets a `provenance` object only for event tapes | Existing scenarios, golden outputs and manifests are unchanged; recorded and simulated fields are separated where the results are read |
+| Benchmarks report nearest-rank medians and percentiles over measured repetitions after one warm-up, keep every repetition in `repetitions.csv`, and report timer overhead beside per-event latency instead of subtracting it | Nearest-rank values are real samples, so nothing is invented by interpolation; the overhead is a distribution, so subtracting one number from each sample would be wrong |
+| Benchmark results are committed in `results/bench/<name>/` with the scenario used; their paths are relative to the repository root | Published numbers must link to a run, and relative paths keep home directories out of the repository |
 | ITCH is decoded as a stream (`ItchDecoder`); recorded days and their extracts stay in `~/ravel-data`, outside the repository | A day is 8.25 GB decompressed, too large for memory; the data is Nasdaq's, so the repository keeps only the hand-written fixture and its expected extract |
 
 ## Test status
@@ -219,9 +227,13 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `event_tape` (the fixture's extracted tape reads back as exactly the decoder's events; every malformed or inconsistent row rejected with its line) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `recorded_replay` (`itch_fixture_lost_add`: hand-worked latent and withheld times, gap moments and outcomes for all four policies; controls correct) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `recorded_determinism` (two `ravel-run` passes on `itch_fixture_lost_add` give byte-identical outputs) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `bench_tests` (nearest-rank percentiles on 1..10 and 1..1000, a single sample, bad ranks; distributions of unsorted samples; book fingerprints of empty, equal, reordered and reduced books) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `bench_smoke` (`ravel-bench` on `itch_fixture_lost_add`, 2 repetitions and 1 per replay: every per-repetition check passes and both outputs are written; times not checked) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-12-05: branch `bench/harness` (#60): 20 and 21 tests for the two code commits, each checked alone, in all presets with clean rebuilds and no warnings; both mutations caught; the AAPL baseline passed every per-repetition check.
 
 - 2026-12-04: branch `replay/recorded-tape` (#58): 17, 17 and 19 tests for the three code commits, each checked alone, in all presets with clean rebuilds and no warnings; three mutations caught; the first 20,000 AAPL events replayed under four policies with no reconstruction failure.
 
