@@ -144,3 +144,12 @@ add_test(NAME demo_golden_trace
     -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/expected.csv
     -DACTUAL=${CMAKE_CURRENT_BINARY_DIR}/demo_timeline.csv
     -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/compare_output.cmake)
+
+# The viewer's data command (docs/VIEWER.md), run on every scenario the viewer offers.
+add_executable(ravel-viewer-data src/viewer_data_main.cpp)
+target_link_libraries(ravel-viewer-data PRIVATE ravel-viewer)
+add_test(NAME viewer_data_smoke
+  COMMAND ravel-viewer-data ${CMAKE_CURRENT_BINARY_DIR}/viewer_data_smoke.json smoke 1000000 20000000 1000000
+    scenarios/canonical_lost_cancel.json scenarios/harmless_duplicate.json scenarios/self_healing_reorder.json
+    scenarios/lost_deep_update.json scenarios/undetectable_final_loss.json scenarios/itch_fixture_lost_add.json
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
