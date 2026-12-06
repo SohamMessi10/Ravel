@@ -6,7 +6,7 @@ Status words: **VERIFIED** (command output proves it), **IMPLEMENTED** (written,
 
 ## Phase
 
-Milestone 5: performance study. Milestones 1 (timed replay), 2 (fault scenarios), 3 (recovery policies) and 4 (historical adapter) are complete.
+Milestone 6: interactive replay viewer. Milestones 1 (timed replay), 2 (fault scenarios), 3 (recovery policies), 4 (historical adapter) and 5 (performance study) are complete.
 
 ## Completed
 
@@ -79,9 +79,11 @@ Milestone 5: performance study. Milestones 1 (timed replay), 2 (fault scenarios)
 | Milestone 5.2: profiled optimization, compare only changed price levels (#62) | VERIFIED | `sample` put 97.0% of retransmit replay samples (50,333 of 51,865) on the full `book == reference` at `replay.cpp:346`. New `book_diff` test; the two code commits pass on their own (22 and 22 tests) in all presets with clean rebuilds and no warnings. Accepting a level present in only one book (b's side) broke `book_diff`, and not reporting reference changes broke `replay_tests`. Old and new `ravel-run` outputs are byte-identical on the first 20,000 AAPL events for all four policies. Medians on the full day: retransmit 232297 ms → 8281 ms (28.0×), snapshot + replay 221907 → 8942 ms (24.8×), naive 12535 → 2217 ms, gap-aware 4643 → 1616 ms, `book_apply` (unchanged code) 205 → 200 ms (`docs/BENCHMARKS.md`) |
 | **Milestone 5 complete** | VERIFIED | A reproducible release-mode benchmark (`ravel-bench`, `docs/BENCHMARKS.md`) and one profiled optimization, with raw repetitions, hardware, compiler flags, workload size and before/after results in `results/bench/`, and every correctness check passing |
 
+| Milestone 6.1: viewer data, every scenario at a sweep of snapshot delays (#64) | VERIFIED | New `viewer_data` and `viewer_data_smoke`; the two code commits pass on their own (23 and 24 tests) in all presets with clean rebuilds and no warnings. At the scenario's own 12 ms delay all twelve embedded canonical files equal the golden copies byte for byte; at 4 and 20 ms snapshot + replay is withheld for exactly the delay. Not applying the delay broke `viewer_data`, and ending the sweep one step early broke `viewer_data`. The five named scenarios and the ITCH fixture scenario at 1–20 ms: 6 scenarios at 20 delays each, 2554790 bytes of JSON |
+
 ## In progress
 
-- Nothing open. Milestone 5 is complete. Next is milestone 6, the interactive replay viewer (`docs/BRIEF.md`).
+- Milestone 6 (`docs/BRIEF.md`): 6.1 viewer data is done (`docs/VIEWER.md`). Next: SHA-256 for the page's Content-Security-Policy hashes, then the single static page in `docs/` with play, pause, stepping, scrubbing, scenario and snapshot-delay controls.
 
 ## Open verification items
 
@@ -89,10 +91,13 @@ Milestone 5: performance study. Milestones 1 (timed replay), 2 (fault scenarios)
 
 ## Next
 
-Milestone 5 (performance study). Acceptance: a reproducible release-mode benchmark and one profiled optimization; publish raw repetitions, hardware, compiler flags, workload size, before/after performance and passing correctness checks.
+Milestone 6 (interactive replay). Acceptance: a browser viewer with play/pause, event stepping, scrubbing, scenario and snapshot-delay controls, where every plotted figure and displayed value traces to an exported event or interval. Per CLAUDE.md: one static HTML file in `docs/`, data embedded and escaped, a Content-Security-Policy, no CDN.
 
-1. Done 2026-12-05 (#60): `ravel-bench` (`docs/BENCHMARKS.md`) and the baseline in `results/bench/baseline-2026-12-05/`
-2. Done 2026-12-05 (#62): the profile found full book comparisons; `EqualityTracker` compares only changed levels; after result in `results/bench/equality-tracker-2026-12-05/`
+1. Done 2026-12-06 (#64): `ravel-viewer-data` embeds `ravel-run`'s exact outputs for each scenario and snapshot delay (`docs/VIEWER.md`)
+2. SHA-256 and base64, checked against published test vectors, for the CSP's script and style hashes
+3. The page and its generator: data embedded with `<`, `>` and `&` escaped, CSP with hashes, no network access; every displayed value names its file and row
+
+Milestone 5 (performance study) finished on 2026-12-05 with #60 (`ravel-bench`, baseline) and #62 (profiled optimization, `EqualityTracker`).
 
 Milestone 4 (historical adapter) finished on 2026-12-04 with #52, #54, #56 and #58 (ITCH 5.0 facts, decoder, hand-written fixture, streaming extract, recorded tape replay). LOBSTER was dropped on 2026-12-01 because its documentation and samples are behind a sign-in.
 
@@ -105,6 +110,7 @@ Fixed:
 
 | Issue | Summary | Fixed by |
 |---|---|---|
+| #65 | `tools/mutate.sh` could test a stale binary: the 6.1 sweep mutation ran right after the previous mutation's restore rebuild and was reported not caught. GNU Make 3.81 here did not recompile a source touched in the same second as its build (right after a build, 0 of 3 touches recompiled; 1 s later, 1 of 1) | `mutate.sh` waits one second before applying the mutation and before restoring the file; both 6.1 mutations were then caught |
 | #3 | The seeded test workload depended on `std::shuffle`'s implementation-defined draw count | Milestone 1.3: `ravel::SplitMix64` and `ravel::shuffle` (#12) |
 | #2 | `Book` keyed orders by ID and ignored FIFO order within a price level | Milestone 1.4: per-level FIFO ladders and queue-order equality (#14) |
 | #4 | The naive consumer crashed on a mutation for an order it never saw | Milestone 2.2: skipped and counted as `rejected_mutations` (`SEMANTICS.md` §13) |
@@ -204,9 +210,11 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | A `reduce` event kind for partial cancels (ITCH X); `cancel` still removes exactly the remaining shares | A partial cancel is neither a full cancel nor a trade; keeping `cancel` strict keeps the naive policy's rejected-mutation behaviour unchanged |
 | ITCH input framing: 2-byte big-endian length + one message; replace = cancel + add at the back of the level; Ravel sequence numbers; ITCH timestamps; Price(4) ticks of $0.0001 (`docs/ITCH.md`) | The spec defines payloads only; it gives the replacement a new reference with no queue position, and ITCH payloads carry no sequence numbers |
 | `tools/verify.sh` and `tools/mutate.sh`; each round is one script that stops at the first failure | One command and a short paste per round; a mutation check always restores the file |
+| `mutate.sh` sleeps one second before each file change instead of forcing a clean rebuild (#65) | Make 3.81 here judges freshness to the second; a one-second wait makes every change newer than any earlier output at the cost of two seconds per mutation, where a clean debug rebuild costs far more |
 | Scenario schema 2 adds a required `input.format` (`commands` or `event_tape`); schema 1 files stay valid and mean commands. A recorded tape is used as given (no matcher), and `summary.json` gets a `provenance` object only for event tapes | Existing scenarios, golden outputs and manifests are unchanged; recorded and simulated fields are separated where the results are read |
 | `run_replay` decides correct versus latent with `EqualityTracker`, which compares only the price levels changed since the books were last equal | The profile put 97% of the repairing policies' time in full book comparisons; the tracker gives exactly `a == b` because every change to either book is reported to it |
 | Benchmarks report nearest-rank medians and percentiles over measured repetitions after one warm-up, keep every repetition in `repetitions.csv`, and report timer overhead beside per-event latency instead of subtracting it | Nearest-rank values are real samples, so nothing is invented by interpolation; the overhead is a distribution, so subtracting one number from each sample would be wrong |
+| The viewer embeds the exact `trace.csv`, `deliveries.csv` and `summary.json` text for each scenario and snapshot delay, precomputed by `ravel-viewer-data`, and computes no metric itself | The brief requires every displayed value to trace to an exported event or interval; a static page cannot run the engine, and embedding the files' own text makes each value a cell of a file `ravel-run` writes |
 | Benchmark results are committed in `results/bench/<name>/` with the scenario used; their paths are relative to the repository root | Published numbers must link to a run, and relative paths keep home directories out of the repository |
 | ITCH is decoded as a stream (`ItchDecoder`); recorded days and their extracts stay in `~/ravel-data`, outside the repository | A day is 8.25 GB decompressed, too large for memory; the data is Nasdaq's, so the repository keeps only the hand-written fixture and its expected extract |
 
@@ -235,9 +243,13 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `bench_tests` (nearest-rank percentiles on 1..10 and 1..1000, a single sample, bad ranks; distributions of unsorted samples; book fingerprints of empty, equal, reordered and reduced books) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `bench_smoke` (`ravel-bench` on `itch_fixture_lost_add`, 2 repetitions and 1 per replay: every per-repetition check passes and both outputs are written; times not checked) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `book_diff` (a level in one book only, in both, in neither; queue order; wholesale replacement; agreement with `a == b` at each of 4,000 random steps with missed events and replaced books) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `viewer_data` (canonical data at 4, 12 and 20 ms: golden bytes at 12 ms, hand-checked withheld time at each delay, naive unchanged; sweep; rejected delay lists and inputs) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `viewer_data_smoke` (`ravel-viewer-data` on the five named scenarios and the ITCH fixture scenario at 1–20 ms) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-12-06: branch `viewer/data` (#64): 23 and 24 tests for the two code commits, each checked alone, in all presets with clean rebuilds and no warnings; both mutations caught after the `mutate.sh` fix (#65). The first attempt reported the sweep mutation not caught; Make had not rebuilt it.
 
 - 2026-12-05: branch `perf/equality-tracker` (#62): 22 and 22 tests for the two code commits, each checked alone, in all presets with clean rebuilds and no warnings; both mutations caught; old and new `ravel-run` byte-identical on the first 20,000 AAPL events; the after benchmark passed every per-repetition check.
 
