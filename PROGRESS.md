@@ -6,7 +6,7 @@ Status words: **VERIFIED** (command output proves it), **IMPLEMENTED** (written,
 
 ## Phase
 
-Milestone 6: interactive replay viewer. Milestones 1 (timed replay), 2 (fault scenarios), 3 (recovery policies), 4 (historical adapter) and 5 (performance study) are complete.
+Milestone 7: portfolio release. Milestones 1 (timed replay), 2 (fault scenarios), 3 (recovery policies), 4 (historical adapter), 5 (performance study) and 6 (interactive replay) are complete.
 
 ## Completed
 
@@ -83,9 +83,12 @@ Milestone 6: interactive replay viewer. Milestones 1 (timed replay), 2 (fault sc
 
 | Milestone 6.2: SHA-256 and base64 for Content-Security-Policy hashes (#67) | VERIFIED | New `sha256` and `encoding`; the two code commits pass on their own (25 and 26 tests) in all presets with clean rebuilds and no warnings. RFC 6234's three SHA-256 vectors, RFC 4648's seven base64 vectors and the hand-worked hash-source for "abc" pass. Shifting σ0 by 4 instead of 3 broke `sha256`, and padding one byte with a single `=` broke `encoding` |
 
+| Milestone 6.3: the single static viewer page (#69) | VERIFIED | New `page`; the code commits pass on their own (26, 27, 27 and 27 tests) in all presets with clean rebuilds and no warnings. Not escaping `<` and storing every text again both broke `page`. `docs/viewer.html` (461,739 bytes, five scenarios at 1–20 ms) was checked in Chrome from a local server, with no console errors: stepping, delay slider, Play, scenario selector, summaries, and the hand-checked values (canonical snapshot + replay withheld 12 ms at 12 ms and 4 ms at 4 ms; `lost_deep_update` naive latent 37 ms). The first check found seams between bands, overlapping marks, overflowing text and a double Space toggle, all fixed before the page was committed |
+| **Milestone 6 complete** | VERIFIED | One static page in `docs/` with play/pause, event stepping, scrubbing, scenario and snapshot-delay controls; every plotted band and marker and every displayed value is a cell of an embedded `ravel-run` file and names its file and line; data escaped; a hash-based Content-Security-Policy; no network access |
+
 ## In progress
 
-- Milestone 6 (`docs/BRIEF.md`): 6.1 viewer data and 6.2 CSP hashing are done (`docs/VIEWER.md`). Next: the single static page in `docs/` with play, pause, stepping, scrubbing, scenario and snapshot-delay controls.
+- Nothing open. Milestone 6 is complete. Next is milestone 7, the portfolio release (`docs/BRIEF.md`).
 
 ## Open verification items
 
@@ -97,7 +100,9 @@ Milestone 6 (interactive replay). Acceptance: a browser viewer with play/pause, 
 
 1. Done 2026-12-06 (#64): `ravel-viewer-data` embeds `ravel-run`'s exact outputs for each scenario and snapshot delay (`docs/VIEWER.md`)
 2. Done 2026-12-06 (#67): SHA-256 (FIPS 180-4) and base64 (RFC 4648), checked against RFC 6234 and RFC 4648 vectors, and `csp_hash_source`
-3. The page and its generator: data embedded with `<`, `>` and `&` escaped, CSP with hashes, no network access; every displayed value names its file and row
+3. Done 2026-12-06 (#69): `docs/viewer.html`, built by `ravel-viewer-page` from `viewer/` (`docs/VIEWER.md`)
+
+Milestone 7 (portfolio release). Acceptance: README, architecture diagram, CI, reproduction commands and a results page; another person can reproduce the canonical experiment from a clean checkout, and every public metric links to its run.
 
 Milestone 5 (performance study) finished on 2026-12-05 with #60 (`ravel-bench`, baseline) and #62 (profiled optimization, `EqualityTracker`).
 
@@ -180,6 +185,7 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CSP3: `hash-source = "'" hash-algorithm "-" base64-value "'"` with sha256, sha384 or sha512; inline script and style are allowed by a matching hash-source; `<meta http-equiv="Content-Security-Policy">` is supported, but not `frame-ancestors`, `report-uri`, `sandbox` or Report-Only there, and a meta policy does not cover content before it; `'unsafe-hashes'` is needed for event handlers and style attributes to match hashes | https://www.w3.org/TR/CSP3/ (§2.3.1, §3.3, §1.3, §6.1.10, §6.1.13) |
 | HTML "prepare the script element": the source text is the element's child text content (step 7); a type that is not a JavaScript MIME type, `module`, `importmap` or `speculationrules` returns at step 15, before the CSP inline check (step 23); `script-open` (`<script` in any case) and `<!--` are restricted inside script contents | https://html.spec.whatwg.org/multipage/scripting.html |
 | MDN: hashes are taken over the element's contents without the tags, and "capitalization and whitespace matter"; hashes allow inline scripts and styles "but not event handlers" | https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src, …/style-src |
+| `python -m http.server [OPTIONS] [port]`: `--bind`/`-b` (3.4; default all interfaces), `--directory`/`-d` (3.7; default the current directory); "not recommended for production" | https://docs.python.org/3/library/http.server.html |
 | `is_number_integer()` is true for signed and unsigned integers and false for floats; `is_number_unsigned()` is true only for unsigned; `get<int64_t>()` on a float truncates and does not check range | https://json.nlohmann.me/api/basic_json/is_number_integer/, https://json.nlohmann.me/api/basic_json/get/ |
 
 ## Decisions
@@ -223,6 +229,7 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | `run_replay` decides correct versus latent with `EqualityTracker`, which compares only the price levels changed since the books were last equal | The profile put 97% of the repairing policies' time in full book comparisons; the tracker gives exactly `a == b` because every change to either book is reported to it |
 | Benchmarks report nearest-rank medians and percentiles over measured repetitions after one warm-up, keep every repetition in `repetitions.csv`, and report timer overhead beside per-event latency instead of subtracting it | Nearest-rank values are real samples, so nothing is invented by interpolation; the overhead is a distribution, so subtracting one number from each sample would be wrong |
 | The viewer embeds the exact `trace.csv`, `deliveries.csv` and `summary.json` text for each scenario and snapshot delay, precomputed by `ravel-viewer-data`, and computes no metric itself | The brief requires every displayed value to trace to an exported event or interval; a static page cannot run the engine, and embedding the files' own text makes each value a cell of a file `ravel-run` writes |
+| The viewer page is generated (`viewer/` sources plus `ravel-viewer-page`) and the generated `docs/viewer.html` is committed; it shows the five canonical-input scenarios, not the ITCH fixture | The page must be one static file with hashes that match its exact text, so it is built, not hand-edited. The ITCH fixture's events span microseconds and its snapshot delay is 2 µs, so the shared 1–20 ms sweep says nothing about it |
 | SHA-256 and base64 are written in Ravel (`src/sha256.cpp`, `src/encoding.cpp`), not taken from a library | Only the page generator needs them, for CSP hashes of public text, not for security. Each is short and fully pinned down by published test vectors, and the project allows nlohmann/json as its only dependency |
 | Benchmark results are committed in `results/bench/<name>/` with the scenario used; their paths are relative to the repository root | Published numbers must link to a run, and relative paths keep home directories out of the repository |
 | ITCH is decoded as a stream (`ItchDecoder`); recorded days and their extracts stay in `~/ravel-data`, outside the repository | A day is 8.25 GB decompressed, too large for memory; the data is Nasdaq's, so the repository keeps only the hand-written fixture and its expected extract |
@@ -256,9 +263,12 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `viewer_data_smoke` (`ravel-viewer-data` on the five named scenarios and the ITCH fixture scenario at 1–20 ms) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `sha256` (RFC 6234 SHA-256 vectors: "abc", the 56-byte two-block message, one million "a") | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `encoding` (RFC 4648 base64 vectors; bytes above 0x7f and the `+` `/` characters; the CSP hash-source for "abc") | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `page` (policy hashes of the exact style and script; no `<`, `>` or `&` in the data block; round trip to the original files with each text stored once; rejected element-ending text and bad markers; the real page sources contain no URLs, inline handlers, style attributes, `innerHTML` or network calls) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-12-06: branch `viewer/page` (#69): 26, 27, 27 and 27 tests for the four code commits, each checked alone, in all presets with clean rebuilds and no warnings; both mutations caught; `docs/viewer.html` checked in Chrome with no console errors.
 
 - 2026-12-06: branch `viewer/csp-hash` (#67): 25 and 26 tests for the two code commits, each checked alone, in all presets with clean rebuilds and no warnings; both mutations caught.
 
