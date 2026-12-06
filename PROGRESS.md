@@ -81,9 +81,11 @@ Milestone 6: interactive replay viewer. Milestones 1 (timed replay), 2 (fault sc
 
 | Milestone 6.1: viewer data, every scenario at a sweep of snapshot delays (#64) | VERIFIED | New `viewer_data` and `viewer_data_smoke`; the two code commits pass on their own (23 and 24 tests) in all presets with clean rebuilds and no warnings. At the scenario's own 12 ms delay all twelve embedded canonical files equal the golden copies byte for byte; at 4 and 20 ms snapshot + replay is withheld for exactly the delay. Not applying the delay broke `viewer_data`, and ending the sweep one step early broke `viewer_data`. The five named scenarios and the ITCH fixture scenario at 1–20 ms: 6 scenarios at 20 delays each, 2554790 bytes of JSON |
 
+| Milestone 6.2: SHA-256 and base64 for Content-Security-Policy hashes (#67) | VERIFIED | New `sha256` and `encoding`; the two code commits pass on their own (25 and 26 tests) in all presets with clean rebuilds and no warnings. RFC 6234's three SHA-256 vectors, RFC 4648's seven base64 vectors and the hand-worked hash-source for "abc" pass. Shifting σ0 by 4 instead of 3 broke `sha256`, and padding one byte with a single `=` broke `encoding` |
+
 ## In progress
 
-- Milestone 6 (`docs/BRIEF.md`): 6.1 viewer data is done (`docs/VIEWER.md`). Next: SHA-256 for the page's Content-Security-Policy hashes, then the single static page in `docs/` with play, pause, stepping, scrubbing, scenario and snapshot-delay controls.
+- Milestone 6 (`docs/BRIEF.md`): 6.1 viewer data and 6.2 CSP hashing are done (`docs/VIEWER.md`). Next: the single static page in `docs/` with play, pause, stepping, scrubbing, scenario and snapshot-delay controls.
 
 ## Open verification items
 
@@ -94,7 +96,7 @@ Milestone 6: interactive replay viewer. Milestones 1 (timed replay), 2 (fault sc
 Milestone 6 (interactive replay). Acceptance: a browser viewer with play/pause, event stepping, scrubbing, scenario and snapshot-delay controls, where every plotted figure and displayed value traces to an exported event or interval. Per CLAUDE.md: one static HTML file in `docs/`, data embedded and escaped, a Content-Security-Policy, no CDN.
 
 1. Done 2026-12-06 (#64): `ravel-viewer-data` embeds `ravel-run`'s exact outputs for each scenario and snapshot delay (`docs/VIEWER.md`)
-2. SHA-256 and base64, checked against published test vectors, for the CSP's script and style hashes
+2. Done 2026-12-06 (#67): SHA-256 (FIPS 180-4) and base64 (RFC 4648), checked against RFC 6234 and RFC 4648 vectors, and `csp_hash_source`
 3. The page and its generator: data embedded with `<`, `>` and `&` escaped, CSP with hashes, no network access; every displayed value names its file and row
 
 Milestone 5 (performance study) finished on 2026-12-05 with #60 (`ravel-bench`, baseline) and #62 (profiled optimization, `EqualityTracker`).
@@ -172,6 +174,12 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | `sysctl -n` prints values without names; `sw_vers` with no options prints ProductName, ProductVersion and BuildVersion | macOS SDK man pages `man8/sysctl.8` and `man1/sw_vers.1` |
 | `sample <pid> [duration [samplingInterval]] -file <path>`: suspends the process at each interval (default 1 ms), records every thread's call stack, and reports a call tree; duration in seconds, default 10 | macOS SDK man page `man1/sample.1` |
 | `add_test(NAME … COMMAND … [WORKING_DIRECTORY <dir>])`; without it the test runs in `CMAKE_CURRENT_BINARY_DIR` | https://cmake.org/cmake/help/latest/command/add_test.html |
+| SHA-256: pad with a 1 bit, k zero bits (ℓ + 1 + k ≡ 448 mod 512) and ℓ as a 64-bit number; Ch, Maj, Σ0 = ROTR 2, 13, 22; Σ1 = ROTR 6, 11, 25; σ0 = ROTR 7, 18, SHR 3; σ1 = ROTR 17, 19, SHR 10; the 64 constants K and the initial H(0) (6a09e667 … 5be0cd19); W_t = σ1(W_t−2) + W_t−7 + σ0(W_t−15) + W_t−16; T1 = h + Σ1(e) + Ch(e,f,g) + K_t + W_t, T2 = Σ0(a) + Maj(a,b,c); addition mod 2^32 (§4.1.2, 4.2.2, 5.1.1, 5.3.3, 6.2.2) | https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf |
+| SHA-256 test vectors: "abc" → `ba7816bf…15ad`; "abcdbcdecdef…nopq" (56 bytes) → `248d6a61…06c1`; "a" × 1,000,000 → `cdc76e5c…2cd0` (NIST's example-values page answered 503 on 2026-12-06) | https://www.rfc-editor.org/rfc/rfc6234 §8.5 |
+| Base64: alphabet A–Z, a–z, 0–9, `+` (62), `/` (63), pad `=`; vectors "" → "", "f" → `Zg==`, "fo" → `Zm8=`, "foo" → `Zm9v`, "foob" → `Zm9vYg==`, "fooba" → `Zm9vYmE=`, "foobar" → `Zm9vYmFy` | https://www.rfc-editor.org/rfc/rfc4648 §4, §10 |
+| CSP3: `hash-source = "'" hash-algorithm "-" base64-value "'"` with sha256, sha384 or sha512; inline script and style are allowed by a matching hash-source; `<meta http-equiv="Content-Security-Policy">` is supported, but not `frame-ancestors`, `report-uri`, `sandbox` or Report-Only there, and a meta policy does not cover content before it; `'unsafe-hashes'` is needed for event handlers and style attributes to match hashes | https://www.w3.org/TR/CSP3/ (§2.3.1, §3.3, §1.3, §6.1.10, §6.1.13) |
+| HTML "prepare the script element": the source text is the element's child text content (step 7); a type that is not a JavaScript MIME type, `module`, `importmap` or `speculationrules` returns at step 15, before the CSP inline check (step 23); `script-open` (`<script` in any case) and `<!--` are restricted inside script contents | https://html.spec.whatwg.org/multipage/scripting.html |
+| MDN: hashes are taken over the element's contents without the tags, and "capitalization and whitespace matter"; hashes allow inline scripts and styles "but not event handlers" | https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src, …/style-src |
 | `is_number_integer()` is true for signed and unsigned integers and false for floats; `is_number_unsigned()` is true only for unsigned; `get<int64_t>()` on a float truncates and does not check range | https://json.nlohmann.me/api/basic_json/is_number_integer/, https://json.nlohmann.me/api/basic_json/get/ |
 
 ## Decisions
@@ -215,6 +223,7 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | `run_replay` decides correct versus latent with `EqualityTracker`, which compares only the price levels changed since the books were last equal | The profile put 97% of the repairing policies' time in full book comparisons; the tracker gives exactly `a == b` because every change to either book is reported to it |
 | Benchmarks report nearest-rank medians and percentiles over measured repetitions after one warm-up, keep every repetition in `repetitions.csv`, and report timer overhead beside per-event latency instead of subtracting it | Nearest-rank values are real samples, so nothing is invented by interpolation; the overhead is a distribution, so subtracting one number from each sample would be wrong |
 | The viewer embeds the exact `trace.csv`, `deliveries.csv` and `summary.json` text for each scenario and snapshot delay, precomputed by `ravel-viewer-data`, and computes no metric itself | The brief requires every displayed value to trace to an exported event or interval; a static page cannot run the engine, and embedding the files' own text makes each value a cell of a file `ravel-run` writes |
+| SHA-256 and base64 are written in Ravel (`src/sha256.cpp`, `src/encoding.cpp`), not taken from a library | Only the page generator needs them, for CSP hashes of public text, not for security. Each is short and fully pinned down by published test vectors, and the project allows nlohmann/json as its only dependency |
 | Benchmark results are committed in `results/bench/<name>/` with the scenario used; their paths are relative to the repository root | Published numbers must link to a run, and relative paths keep home directories out of the repository |
 | ITCH is decoded as a stream (`ItchDecoder`); recorded days and their extracts stay in `~/ravel-data`, outside the repository | A day is 8.25 GB decompressed, too large for memory; the data is Nasdaq's, so the repository keeps only the hand-written fixture and its expected extract |
 
@@ -245,9 +254,13 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `book_diff` (a level in one book only, in both, in neither; queue order; wholesale replacement; agreement with `a == b` at each of 4,000 random steps with missed events and replaced books) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `viewer_data` (canonical data at 4, 12 and 20 ms: golden bytes at 12 ms, hand-checked withheld time at each delay, naive unchanged; sweep; rejected delay lists and inputs) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `viewer_data_smoke` (`ravel-viewer-data` on the five named scenarios and the ITCH fixture scenario at 1–20 ms) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `sha256` (RFC 6234 SHA-256 vectors: "abc", the 56-byte two-block message, one million "a") | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `encoding` (RFC 4648 base64 vectors; bytes above 0x7f and the `+` `/` characters; the CSP hash-source for "abc") | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-12-06: branch `viewer/csp-hash` (#67): 25 and 26 tests for the two code commits, each checked alone, in all presets with clean rebuilds and no warnings; both mutations caught.
 
 - 2026-12-06: branch `viewer/data` (#64): 23 and 24 tests for the two code commits, each checked alone, in all presets with clean rebuilds and no warnings; both mutations caught after the `mutate.sh` fix (#65). The first attempt reported the sweep mutation not caught; Make had not rebuilt it.
 
