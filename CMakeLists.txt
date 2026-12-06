@@ -153,6 +153,18 @@ add_test(NAME canonical_determinism
     -DWORKDIR=${CMAKE_CURRENT_SOURCE_DIR}
     -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/run_twice.cmake)
 
+# Committed runs of the named scenarios (docs/RESULTS.md) must stay byte-identical to a fresh run.
+foreach(name harmless_duplicate self_healing_reorder lost_deep_update undetectable_final_loss)
+  add_test(NAME results_${name}
+    COMMAND ${CMAKE_COMMAND}
+      -DRUN=$<TARGET_FILE:ravel-run>
+      -DSCENARIO=scenarios/${name}.json
+      -DNAME=${name}
+      -DOUT=${CMAKE_CURRENT_BINARY_DIR}/results_run_${name}
+      -DGOLDEN=${CMAKE_CURRENT_SOURCE_DIR}/results/runs/${name}
+      -DWORKDIR=${CMAKE_CURRENT_SOURCE_DIR}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/compare_run.cmake)
+endforeach()
 
 # The demo trace must stay byte-identical to the golden file.
 add_test(NAME demo_golden_trace
