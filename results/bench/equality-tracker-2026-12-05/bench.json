@@ -1,0 +1,119 @@
+{
+  "build": {
+    "build_type": "Release",
+    "compiler": "AppleClang 17.0.0.17000013",
+    "flags": "-std=c++20  -O3 -DNDEBUG -Wall -Wextra -pedantic",
+    "git_commit": "e65ed61"
+  },
+  "events": 1609147,
+  "faults_after_expansion": 36,
+  "input_fnv1a64": "8e6fcc26b45f99fd",
+  "latency": {
+    "book_apply_per_event_ns": {
+      "max": 111833,
+      "min": 0,
+      "p50": 125,
+      "p90": 208,
+      "p99": 292,
+      "p99_9": 667,
+      "samples": 16091470
+    },
+    "timer_overhead_ns": {
+      "max": 10500,
+      "min": 0,
+      "p50": 0,
+      "p90": 42,
+      "p99": 42,
+      "p99_9": 42,
+      "samples": 16091470
+    }
+  },
+  "notes": [
+    "max_rss_bytes_after is the process's peak resident set so far (getrusage), so it never decreases from one workload to the next",
+    "per-event latencies include one timer read; timer_overhead_ns is that cost, not subtracted",
+    "median and percentiles are nearest-rank values over the measured repetitions; warm-ups excluded"
+  ],
+  "scenario": "aapl_20191230_day",
+  "scenario_file": "../ravel-data/scenarios/aapl_20191230_day.json",
+  "snapshot": {
+    "buffer_capacity": 4096,
+    "buffered_events": 4096,
+    "installed_after_seq": 804573
+  },
+  "units": {
+    "memory": "bytes",
+    "time": "ns"
+  },
+  "workloads": {
+    "book_apply": {
+      "events": 1609147,
+      "events_per_second_at_median": 8012358,
+      "max_ns": 214381833,
+      "max_rss_bytes_after": 486031360,
+      "median_ns": 200833125,
+      "min_ns": 198345500,
+      "repetitions": 10,
+      "warmup_ns": 207523750
+    },
+    "replay_gap_aware": {
+      "events": 1609147,
+      "events_per_second_at_median": 995153,
+      "max_ns": 1659974459,
+      "max_rss_bytes_after": 1694662656,
+      "median_ns": 1616983041,
+      "min_ns": 1569297667,
+      "repetitions": 3,
+      "warmup_ns": 1562644916
+    },
+    "replay_naive": {
+      "events": 1609147,
+      "events_per_second_at_median": 725729,
+      "max_ns": 2359876084,
+      "max_rss_bytes_after": 1694662656,
+      "median_ns": 2217282958,
+      "min_ns": 2079706250,
+      "repetitions": 3,
+      "warmup_ns": 2363421792
+    },
+    "replay_retransmit": {
+      "events": 1609147,
+      "events_per_second_at_median": 194296,
+      "max_ns": 8507323000,
+      "max_rss_bytes_after": 1694662656,
+      "median_ns": 8281921708,
+      "min_ns": 8220135417,
+      "repetitions": 3,
+      "warmup_ns": 8814160291
+    },
+    "replay_snapshot_replay": {
+      "events": 1609147,
+      "events_per_second_at_median": 179943,
+      "max_ns": 9782156709,
+      "max_rss_bytes_after": 1694662656,
+      "median_ns": 8942533125,
+      "min_ns": 8923319000,
+      "repetitions": 3,
+      "warmup_ns": 8891143208
+    },
+    "snapshot_install": {
+      "events": 0,
+      "events_per_second_at_median": null,
+      "max_ns": 7486000,
+      "max_rss_bytes_after": 569950208,
+      "median_ns": 2120083,
+      "min_ns": 1945209,
+      "repetitions": 10,
+      "warmup_ns": 2942125
+    },
+    "snapshot_install_catchup": {
+      "events": 4096,
+      "events_per_second_at_median": 1483073,
+      "max_ns": 3487250,
+      "max_rss_bytes_after": 569950208,
+      "median_ns": 2761833,
+      "min_ns": 2663458,
+      "repetitions": 10,
+      "warmup_ns": 3600750
+    }
+  }
+}

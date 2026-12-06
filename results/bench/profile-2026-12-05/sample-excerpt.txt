@@ -1,0 +1,39 @@
+# First 37 lines of Apple sample(1) output (lines cut at 240 characters): ravel-run built with the
+# release flags plus -g, full-day AAPL scenario with the retransmit policy only, sampled every 1 ms for 60 s.
+Analysis of sampling ravel-run (pid 9782) every 1 millisecond
+Process:         ravel-run [9782]
+Path:            /Users/USER/*/ravel-run
+Load Address:    0x1001c4000
+Identifier:      ravel-run
+Version:         0
+Code Type:       ARM64
+Platform:        macOS
+Parent Process:  zsh [9377]
+Target Type:     live task
+
+Date/Time:       2026-12-05 20:36:41.480 -0500
+Launch Time:     2026-12-05 20:36:26.424 -0500
+OS Version:      macOS 15.5 (24F74)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+
+Physical footprint:         851.6M
+Physical footprint (peak):  1.0G
+Idle exit:                  untracked
+----
+
+Call graph:
+    51865 Thread_14282700   DispatchQueue_1: com.apple.main-thread  (serial)
+      51865 start  (in dyld) + 6076  [0x197522b98]
+        51865 main  (in ravel-run) + 844  [0x1001c514c]  run_main.cpp:45
+          44714 ravel::run_replay(std::vector<ravel::Event> const&, std::vector<ravel::Delivery> const&, ravel::Scenario const&, ravel::Policy)  (in ravel-run) + 4044  [0x1001d94fc]  replay.cpp:346
+          + 35475 std::__equal_iter_impl[abi:ne190102]<std::__map_const_iterator<std::__tree_const_iterator<std::__value_type<long long, std::deque<ravel::Order>>, std::__tree_node<std::__value_type<long long, std::deque<ravel::Order>>, voi
+          + 8265 std::__equal_iter_impl[abi:ne190102]<std::__map_const_iterator<std::__tree_const_iterator<std::__value_type<long long, std::deque<ravel::Order>>, std::__tree_node<std::__value_type<long long, std::deque<ravel::Order>>, void
+          + 970 std::__equal_iter_impl[abi:ne190102]<std::__map_const_iterator<std::__tree_const_iterator<std::__value_type<long long, std::deque<ravel::Order>>, std::__tree_node<std::__value_type<long long, std::deque<ravel::Order>>, void*
+          + 4 std::__equal_iter_impl[abi:ne190102]<std::__map_const_iterator<std::__tree_const_iterator<std::__value_type<long long, std::deque<ravel::Order>>, std::__tree_node<std::__value_type<long long, std::deque<ravel::Order>>, void*>*
+          5619 ravel::run_replay(std::vector<ravel::Event> const&, std::vector<ravel::Delivery> const&, ravel::Scenario const&, ravel::Policy)  (in ravel-run) + 4104  [0x1001d9538]  replay.cpp:346
+          + 4502 std::__equal_iter_impl[abi:ne190102]<std::__map_const_iterator<std::__tree_const_iterator<std::__value_type<long long, std::deque<ravel::Order>>, std::__tree_node<std::__value_type<long long, std::deque<ravel::Order>>, void
+          + 1003 std::__equal_iter_impl[abi:ne190102]<std::__map_const_iterator<std::__tree_const_iterator<std::__value_type<long long, std::deque<ravel::Order>>, std::__tree_node<std::__value_type<long long, std::deque<ravel::Order>>, void
+          + 109 std::__equal_iter_impl[abi:ne190102]<std::__map_const_iterator<std::__tree_const_iterator<std::__value_type<long long, std::deque<ravel::Order>>, std::__tree_node<std::__value_type<long long, std::deque<ravel::Order>>, void*
+          + 5 std::__equal_iter_impl[abi:ne190102]<std::__map_const_iterator<std::__tree_const_iterator<std::__value_type<long long, std::deque<ravel::Order>>, std::__tree_node<std::__value_type<long long, std::deque<ravel::Order>>, void*>*
+          1012 ravel::run_replay(std::vector<ravel::Event> const&, std::vector<ravel::Delivery> const&, ravel::Scenario const&, ravel::Policy)  (in ravel-run) + 4180  [0x1001d9584]  replay.cpp:333

@@ -1,0 +1,14 @@
+{
+  "schema_version": 2,
+  "name": "aapl_20191230_day",
+  "input": {"path": "../ravel-data/extract/12302019-AAPL/events.csv", "fnv1a64": "8e6fcc26b45f99fd", "format": "event_tape"},
+  "seed": 42,
+  "transit_latency_ns": 50000,
+  "faults": [{"type": "seeded", "fault": "drop", "per_million": 20, "extra_ns": 0}],
+  "policies": ["naive", "gap_aware", "retransmit", "snapshot_replay"],
+  "retransmit_delay_ns": 1000000,
+  "snapshot_delay_ns": 5000000,
+  "buffer_capacity": 4096,
+  "heartbeat_interval_ns": 0,
+  "observation_end_ns": 72001096734226
+}
