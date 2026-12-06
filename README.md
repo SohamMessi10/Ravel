@@ -21,7 +21,7 @@ Every number was worked out by hand before the first run, and tests assert each 
 
 **All published results**, each linked to the committed run or benchmark it comes from: [`docs/RESULTS.md`](docs/RESULTS.md).
 
-**Interactive viewer:** [`docs/viewer.html`](docs/viewer.html) shows each policy's quote side by side with the reference and marks the first wrong output, detection, snapshot arrival and resumption. It covers the five named fault scenarios ([`docs/SCENARIOS.md`](docs/SCENARIOS.md)), and you can vary the snapshot delay from 1 to 20 ms while the missing event stays fixed. It is one static file with no network access. Every value it shows names the exported file and line it comes from ([`docs/VIEWER.md`](docs/VIEWER.md)).
+**Interactive viewer:** [open it in your browser](https://sohammessi10.github.io/Ravel/viewer.html) (source: [`docs/viewer.html`](docs/viewer.html)). It shows each policy's quote side by side with the reference and marks the first wrong output, detection, snapshot arrival and resumption. It covers the five named fault scenarios ([`docs/SCENARIOS.md`](docs/SCENARIOS.md)), and you can vary the snapshot delay from 1 to 20 ms while the missing event stays fixed. It is one static file with no network access. Every value it shows names the exported file and line it comes from ([`docs/VIEWER.md`](docs/VIEWER.md)).
 
 ## Reproduce from a clean checkout
 
@@ -95,3 +95,7 @@ The speedup comes from one profiled change. Apple's `sample` put 97% of the repa
 | `docs/` | Definitions ([`SEMANTICS.md`](docs/SEMANTICS.md)), hand checks, scenarios, ITCH, benchmarks, viewer, and the generated viewer page |
 | `results/bench/` | Committed benchmark results |
 | [`PROGRESS.md`](PROGRESS.md) | Status, decisions, verified facts with sources, and test history |
+
+## Licence
+
+MIT, see [`LICENSE`](LICENSE). The hand-written ITCH fixture is Ravel's own. Nasdaq's sample data is not included in the repository.
