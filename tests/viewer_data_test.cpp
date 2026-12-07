@@ -31,8 +31,9 @@ int main(int argc, char** argv) try {
     constexpr Time ms = 1'000'000;
     const std::string file = "scenarios/canonical_lost_cancel.json";
     const ViewerSource canonical{file, read_file(root + "/" + file), read_file(root + "/fixtures/canonical.txt")};
-    const std::string text = viewer_data_json({canonical}, {4 * ms, 12 * ms, 20 * ms}, "test");
-    CHECK(text == viewer_data_json({canonical}, {4 * ms, 12 * ms, 20 * ms}, "test"));
+    const BuildInfo build{"test", "TestCompiler 1.0", "Release", "-std=c++20"};
+    const std::string text = viewer_data_json({canonical}, {4 * ms, 12 * ms, 20 * ms}, build);
+    CHECK(text == viewer_data_json({canonical}, {4 * ms, 12 * ms, 20 * ms}, build));
     const nlohmann::json data = nlohmann::json::parse(text);
     CHECK(data.at("format") == "ravel-viewer-data" && data.at("version") == 1 && data.at("git_commit") == "test");
     CHECK(data.at("units").at("time") == "ns" && data.at("units").at("price") == "ticks");
@@ -71,14 +72,26 @@ int main(int argc, char** argv) try {
         CHECK(run.at("policies").at("naive") == at12.at("policies").at("naive"));
     }
 
-    CHECK(throws_invalid([&] { viewer_data_json({}, {ms}, "test"); }));
-    CHECK(throws_invalid([&] { viewer_data_json({canonical}, {}, "test"); }));
-    CHECK(throws_invalid([&] { viewer_data_json({canonical}, {0}, "test"); }));
-    CHECK(throws_invalid([&] { viewer_data_json({canonical}, {2 * ms, 2 * ms}, "test"); }));
-    CHECK(throws_invalid([&] { viewer_data_json({canonical}, {3 * ms, 2 * ms}, "test"); }));
+    // The manifest is exactly what ravel-run writes for this scenario file: same build fields, the file's
+    // hash, the input hash, and the hash of the delivery schedule, which every policy and delay shares.
+    const std::string deliveries = at12.at("policies").at("naive").at("deliveries_csv").get<std::string>();
+    CHECK(s.at("manifest_json").get<std::string>() ==
+          manifest_json(build, file, fnv1a64(canonical.scenario_text), 0xd0bf056e89659723ULL, fnv1a64(deliveries)));
+    const nlohmann::json manifest = nlohmann::json::parse(s.at("manifest_json").get<std::string>());
+    CHECK(manifest.at("git_commit") == "test" && manifest.at("scenario_file") == file);
+    CHECK(manifest.at("delivery_schedule_fnv1a64") == hex64(fnv1a64(deliveries)));
+    for (const nlohmann::json& run : runs)
+        for (const auto& item : run.at("policies").items())
+            CHECK(item.value().at("deliveries_csv") == deliveries);
+
+    CHECK(throws_invalid([&] { viewer_data_json({}, {ms}, build); }));
+    CHECK(throws_invalid([&] { viewer_data_json({canonical}, {}, build); }));
+    CHECK(throws_invalid([&] { viewer_data_json({canonical}, {0}, build); }));
+    CHECK(throws_invalid([&] { viewer_data_json({canonical}, {2 * ms, 2 * ms}, build); }));
+    CHECK(throws_invalid([&] { viewer_data_json({canonical}, {3 * ms, 2 * ms}, build); }));
     ViewerSource changed = canonical;
     changed.input_text += "\n";
-    CHECK(throws_runtime([&] { viewer_data_json({changed}, {ms}, "test"); }));
+    CHECK(throws_runtime([&] { viewer_data_json({changed}, {ms}, build); }));
 
     CHECK(snapshot_delay_sweep(4 * ms, 20 * ms, 8 * ms) == std::vector<Time>{4 * ms, 12 * ms, 20 * ms});
     CHECK(snapshot_delay_sweep(1, 10, 4) == std::vector<Time>{1, 5, 9});

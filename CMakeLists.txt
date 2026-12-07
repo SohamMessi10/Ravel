@@ -177,6 +177,7 @@ add_test(NAME demo_golden_trace
 
 # The viewer's data command (docs/VIEWER.md), run on every scenario the viewer offers.
 add_executable(ravel-viewer-data src/viewer_data_main.cpp)
+target_include_directories(ravel-viewer-data PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(ravel-viewer-data PRIVATE ravel-viewer)
 add_test(NAME viewer_data_smoke
   COMMAND ravel-viewer-data ${CMAKE_CURRENT_BINARY_DIR}/viewer_data_smoke.json smoke 1000000 20000000 1000000

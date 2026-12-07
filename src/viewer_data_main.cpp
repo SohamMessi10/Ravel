@@ -1,3 +1,4 @@
+#include "build_info.hpp"
 #include "input.hpp"
 #include "scenario.hpp"
 #include "viewer_data.hpp"
@@ -30,7 +31,8 @@ int main(int argc, char** argv) try {
         const std::string input_path = parse_scenario_file(scenario_text).scenario.input_path;
         sources.push_back({argv[i], scenario_text, read_file(input_path)});
     }
-    const std::string data = viewer_data_json(sources, delays, argv[2]);
+    const std::string data =
+        viewer_data_json(sources, delays, BuildInfo{argv[2], build::compiler, build::build_type, build::flags});
     std::ofstream out(argv[1], std::ios::binary);
     if (!out || !(out << data)) throw std::runtime_error(std::string("cannot write ") + argv[1]);
     std::cout << argv[1] << ": " << sources.size() << " scenarios, " << delays.size() << " snapshot delays, "
