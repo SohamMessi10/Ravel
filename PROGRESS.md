@@ -96,10 +96,11 @@ All seven milestones are complete: 1 (timed replay), 2 (fault scenarios), 3 (rec
 | Release: MIT licence, public viewer, last open check (#77) | VERIFIED | `LICENSE` (MIT, Soham Chavan). GitHub Pages serves `docs/` from `main`; the published `viewer.html` at https://sohammessi10.github.io/Ravel/viewer.html is byte-identical to `docs/viewer.html`. Commit `0c522bd` (PR #11) tested on its own: make clean then make test passed (100% tests passed out of 1). CI passed (run 47627454307) |
 
 | Viewer redesign 6.4: manifest in the viewer data, trace-derived durations (#79) | VERIFIED | New `trace_durations`; the two code commits pass on their own (32 and 33 tests) in all presets with clean rebuilds and no warnings. Hashing the wrong schedule text broke `viewer_data`, and starting the trace sum as publishing broke `trace_durations`. For all 16 runs of the five named scenarios, durations summed from trace rows equal `summary.json`. The embedded canonical manifest is byte-identical to `ravel-run`'s `manifest.json` for the same commit and holds no home directory, username or hostname. CI passed (run 47751554463) |
+| Viewer redesign 6.5: self-hosted fonts (#81) | VERIFIED | Instrument Serif Regular, Geist and Geist Mono (variable) in `docs/assets/fonts/` with their SIL OFL 1.1 licence files and `SHA256SUMS` (Geist-Variable.ttf 169056 bytes, GeistMono-Variable.ttf 171948 bytes, InstrumentSerif-Regular.ttf 70012 bytes); the policy gains only `font-src 'self'`; `page` allows `url()` only for `assets/fonts/`. 33 tests in all presets with clean rebuilds and no warnings; dropping `font-src` broke `page`. CI passed (run 47753575461) |
 
 ## In progress
 
-- Viewer redesign ("Live Replay", requested 2026-12-06): 6.4 data done. Next: 6.5 self-hosted fonts and `font-src 'self'`, 6.6 the page, 6.7 README and docs.
+- Viewer redesign ("Live Replay", requested 2026-12-06): 6.4 data and 6.5 fonts done. Next: 6.6 the page, 6.7 README and docs.
 
 ## Open verification items
 
@@ -110,7 +111,7 @@ All seven milestones are complete: 1 (timed replay), 2 (fault scenarios), 3 (rec
 Viewer redesign, after the brief's milestones: the "Live Replay" design (Instrument Serif, Geist, Geist Mono; a step chart of exchange and consumer prices with wrong, latent and withheld bands; an engine strip; live counters), drawn only from the embedded run files, keeping the snapshot-delay control, event stepping, the hash-based policy and no network access.
 
 1. Done 2026-12-06 (#79): `manifest_json` per scenario in the viewer data; `trace_durations`
-2. 6.5: self-hosted fonts with their licences; `font-src 'self'`
+2. Done 2026-12-06 (#81): self-hosted fonts with their licences; `font-src 'self'`
 3. 6.6: the page
 4. 6.7: README and `docs/VIEWER.md`
 
@@ -207,6 +208,8 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | Runner labels `macos-15` (arm64; image macOS 15.8.2 with CMake 4.5.1, Xcode 16.4 default, Clang 17.0.0) and `ubuntu-24.04` (CMake 3.31.6, GNU C++ 12.4/13.3/14.2, make 4.3); `macos-latest` maps to macOS 26 and `ubuntu-latest` is announced to move to 26.04, so fixed labels are used | https://docs.github.com/en/actions/reference/runners/github-hosted-runners, https://github.com/actions/runner-images |
 | `gh run list --branch --limit --json databaseId --jq`; `gh run watch <run-id> --exit-status --compact`; `gh run view <run-id> --log-failed` | https://cli.github.com/manual/gh_run_list, https://cli.github.com/manual/gh_run_watch, https://cli.github.com/manual/gh_run_view |
 | `cmake --build --preset <p> --parallel [<jobs>]` (3.12); without a count the build tool's default is used | https://cmake.org/cmake/help/latest/manual/cmake.1.html |
+| Instrument Serif (`ofl/instrumentserif/InstrumentSerif-Regular.ttf`, "Copyright 2022 The Instrument Serif Project Authors"), Geist (`ofl/geist/Geist[wght].ttf`) and Geist Mono (`ofl/geistmono/GeistMono[wght].ttf`, "Copyright 2024 The Geist Project Authors") are each "licensed under the SIL Open Font License, Version 1.1" (their `OFL.txt`); the upstream repositories `Instrument/instrument-serif` and `vercel/geist-font` say the same | https://github.com/google/fonts/tree/main/ofl/instrumentserif, https://github.com/google/fonts/tree/main/ofl/geist, https://github.com/google/fonts/tree/main/ofl/geistmono, https://github.com/Instrument/instrument-serif, https://github.com/vercel/geist-font |
+| CSP `font-src` "specifies valid sources for fonts loaded using @font-face"; `@font-face` `src: url(…) format(truetype) tech(variations)` for variable fonts; `font-display: swap` gives an extremely small block period and an infinite swap period | https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/font-src, https://developer.mozilla.org/en-US/docs/Web/CSS/@font-face/src, https://developer.mozilla.org/en-US/docs/Web/CSS/@font-face/font-display |
 | MIT licence text and the template line "Copyright <YEAR> <COPYRIGHT HOLDER>" | https://opensource.org/license/mit |
 | Pages REST: `POST /repos/{owner}/{repo}/pages` with `source.branch` and `source.path` (`/` or `/docs`) and `build_type` `legacy` (built from a branch) or `workflow`; `GET` returns `html_url` and `status` (`built`, `building`, `errored`, null); needs an administrator, maintainer or the Pages permission; a site can publish from a branch's `/docs` folder, rebuilt on each push to it | https://docs.github.com/en/rest/pages/pages, https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site |
 | `gh api -X <method>`, `-f key=value` (string), `-F key=value` (typed); nested fields as `key[subkey]=value`; adding fields switches the method to POST | https://cli.github.com/manual/gh_api |
@@ -257,6 +260,7 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | `run_replay` decides correct versus latent with `EqualityTracker`, which compares only the price levels changed since the books were last equal | The profile put 97% of the repairing policies' time in full book comparisons; the tracker gives exactly `a == b` because every change to either book is reported to it |
 | Benchmarks report nearest-rank medians and percentiles over measured repetitions after one warm-up, keep every repetition in `repetitions.csv`, and report timer overhead beside per-event latency instead of subtracting it | Nearest-rank values are real samples, so nothing is invented by interpolation; the overhead is a distribution, so subtracting one number from each sample would be wrong |
 | The viewer embeds the exact `trace.csv`, `deliveries.csv` and `summary.json` text for each scenario and snapshot delay, precomputed by `ravel-viewer-data`, and computes no metric itself | The brief requires every displayed value to trace to an exported event or interval; a static page cannot run the engine, and embedding the files' own text makes each value a cell of a file `ravel-run` writes |
+| Fonts are self-hosted TrueType files from Google Fonts' repository, not woff2 and not a font CDN | The project rule is no CDN, and `font-src 'self'` is the smallest policy change; the TrueType paths and licences were checked in that repository, while the upstream woff2 paths were only partly checked |
 | MIT licence, copyright Soham Chavan; the viewer is published with GitHub Pages from `main:/docs` (branch build), and the published file is checked byte for byte against the repository copy | The licence was decided at the start; a public URL lets a reader use the viewer without cloning, and the byte check shows that the Pages build did not alter the page |
 | Published replay results are committed runs (`fixtures/golden/` for the canonical scenario, `results/runs/` for the other named scenarios) without `manifest.json`, each byte-compared with a fresh run in CTest | "Every public metric links to its run" stays true only if the linked files cannot drift from what the code produces; the manifest records the build, which differs between machines |
 | CI runs the three presets on pinned `macos-15` and `ubuntu-24.04` runners, with `actions/checkout` pinned to a release tag and read-only permissions, and fails on any compiler warning | Two compilers (AppleClang, GCC) catch non-portable code; fixed labels keep runs comparable when `-latest` moves; the warning rule matches `tools/verify.sh` |
@@ -301,6 +305,8 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-12-06: branch `viewer/fonts` (#81): 33 tests in all presets with clean rebuilds and no warnings for each commit; the `font-src` mutation caught; font licences checked as SIL OFL 1.1; CI run 47753575461 passed.
 
 - 2026-12-06: branch `viewer/manifest-durations` (#79): 32 and 33 tests for the two code commits, each checked alone, in all presets with clean rebuilds and no warnings; both mutations caught; embedded manifest byte-identical to `ravel-run`'s; CI run 47751554463 passed.
 
