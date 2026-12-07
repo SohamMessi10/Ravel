@@ -95,15 +95,24 @@ All seven milestones are complete: 1 (timed replay), 2 (fault scenarios), 3 (rec
 
 | Release: MIT licence, public viewer, last open check (#77) | VERIFIED | `LICENSE` (MIT, Soham Chavan). GitHub Pages serves `docs/` from `main`; the published `viewer.html` at https://sohammessi10.github.io/Ravel/viewer.html is byte-identical to `docs/viewer.html`. Commit `0c522bd` (PR #11) tested on its own: make clean then make test passed (100% tests passed out of 1). CI passed (run 47627454307) |
 
+| Viewer redesign 6.4: manifest in the viewer data, trace-derived durations (#79) | VERIFIED | New `trace_durations`; the two code commits pass on their own (32 and 33 tests) in all presets with clean rebuilds and no warnings. Hashing the wrong schedule text broke `viewer_data`, and starting the trace sum as publishing broke `trace_durations`. For all 16 runs of the five named scenarios, durations summed from trace rows equal `summary.json`. The embedded canonical manifest is byte-identical to `ravel-run`'s `manifest.json` for the same commit and holds no home directory, username or hostname. CI passed (run 47751554463) |
+
 ## In progress
 
-- Nothing open. All seven milestones of `docs/BRIEF.md` are complete, and the repository is released under MIT with the viewer public.
+- Viewer redesign ("Live Replay", requested 2026-12-06): 6.4 data done. Next: 6.5 self-hosted fonts and `font-src 'self'`, 6.6 the page, 6.7 README and docs.
 
 ## Open verification items
 
 - None. The `0c522bd` item from PR #11 was run on 2026-12-06: make clean then make test passed (100% tests passed out of 1).
 
 ## Next
+
+Viewer redesign, after the brief's milestones: the "Live Replay" design (Instrument Serif, Geist, Geist Mono; a step chart of exchange and consumer prices with wrong, latent and withheld bands; an engine strip; live counters), drawn only from the embedded run files, keeping the snapshot-delay control, event stepping, the hash-based policy and no network access.
+
+1. Done 2026-12-06 (#79): `manifest_json` per scenario in the viewer data; `trace_durations`
+2. 6.5: self-hosted fonts with their licences; `font-src 'self'`
+3. 6.6: the page
+4. 6.7: README and `docs/VIEWER.md`
 
 Milestone 7 (portfolio release). Acceptance: README, architecture diagram, CI, reproduction commands and a results page; another person can reproduce the canonical experiment from a clean checkout, and every public metric links to its run.
 
@@ -288,9 +297,12 @@ Checked against official docs on 2026-11-13. Reuse these instead of re-checking;
 | CTest `page` (policy hashes of the exact style and script; no `<`, `>` or `&` in the data block; round trip to the original files with each text stored once; rejected element-ending text and bad markers; the real page sources contain no URLs, inline handlers, style attributes, `innerHTML` or network calls) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `doc_links` (the link parser on a sample with fences, anchors and URLs; every relative link in README.md and docs/*.md resolves from its own file) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `results_<scenario>` for the four named scenarios besides the canonical one (`ravel-run` output byte-identical to `results/runs/<scenario>/`) | PASS in `debug`, `release`, `asan` | Same machine |
+| CTest `trace_durations` (for every policy of the five named scenarios, state and status durations summed from trace rows equal `summary.json`) | PASS in `debug`, `release`, `asan` | Same machine |
 | CTest `demo_golden_trace` (byte-compare with `fixtures/expected.csv`) | PASS in `debug`, `release`, `asan` | Same machine |
 
 ## Last verified state
+
+- 2026-12-06: branch `viewer/manifest-durations` (#79): 32 and 33 tests for the two code commits, each checked alone, in all presets with clean rebuilds and no warnings; both mutations caught; embedded manifest byte-identical to `ravel-run`'s; CI run 47751554463 passed.
 
 - 2026-12-06: branch `release/licence-pages` (#77): 32 tests in all presets with clean rebuilds and no warnings; Pages copy of `viewer.html` byte-identical to `docs/viewer.html`; `0c522bd`: make clean then make test passed (100% tests passed out of 1); CI run 47627454307 passed.
 
