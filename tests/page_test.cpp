@@ -35,7 +35,8 @@ int main(int argc, char** argv) try {
     const ViewerSource canonical{file, read_file(root + "/" + file), read_file(root + "/fixtures/canonical.txt")};
     // A commit label with every character that could end the data block early.
     const std::string label = "</script><!--&>";
-    const std::string data = viewer_data_json({canonical}, {4 * ms, 12 * ms}, label);
+    const std::string data =
+        viewer_data_json({canonical}, {4 * ms, 12 * ms}, BuildInfo{label, "TestCompiler 1.0", "Release", "-std=c++20"});
 
     const std::string tmpl = "<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"@CSP@\">"
                              "<style>@STYLE@</style><script type=\"application/json\" id=\"d\">@DATA@</script>"
@@ -64,8 +65,8 @@ int main(int argc, char** argv) try {
     for (std::size_t si = 0; si < in.at("scenarios").size(); ++si) {
         const nlohmann::json& a = in.at("scenarios").at(si);
         const nlohmann::json& b = out.at("scenarios").at(si);
-        for (const char* key : {"name", "scenario_file", "scenario_fnv1a64", "input_path", "input_fnv1a64",
-                                "scenario_snapshot_delay_ns"})
+        for (const char* key : {"name", "manifest_json", "scenario_file", "scenario_fnv1a64", "input_path",
+                                "input_fnv1a64", "scenario_snapshot_delay_ns"})
             CHECK(a.at(key) == b.at(key));
         CHECK(a.at("runs").size() == b.at("runs").size());
         for (std::size_t ri = 0; ri < a.at("runs").size(); ++ri) {

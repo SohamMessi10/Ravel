@@ -102,6 +102,8 @@ add_library(ravel-page STATIC src/page.cpp)
 target_link_libraries(ravel-page PUBLIC ravel-web PRIVATE nlohmann_json::nlohmann_json)
 add_executable(page-test tests/page_test.cpp)
 target_link_libraries(page-test PRIVATE ravel-page ravel-viewer nlohmann_json::nlohmann_json)
+add_executable(trace-durations-test tests/trace_durations_test.cpp)
+target_link_libraries(trace-durations-test PRIVATE ravel-io ravel-replay ravel-scenario)
 add_executable(doc-links-test tests/doc_links_test.cpp)
 target_link_libraries(doc-links-test PRIVATE ravel-io)
 add_executable(ravel-viewer-page src/page_main.cpp)
@@ -131,6 +133,7 @@ add_test(NAME sha256 COMMAND sha256-test)
 add_test(NAME encoding COMMAND encoding-test)
 add_test(NAME page COMMAND page-test ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME doc_links COMMAND doc-links-test ${CMAKE_CURRENT_SOURCE_DIR})
+add_test(NAME trace_durations COMMAND trace-durations-test ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME bench_smoke COMMAND ravel-bench scenarios/itch_fixture_lost_add.json 2 1 ${CMAKE_CURRENT_BINARY_DIR}/bench_smoke smoke WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
 # The canonical run's outputs must stay byte-identical to the reviewed golden copies.
@@ -177,6 +180,7 @@ add_test(NAME demo_golden_trace
 
 # The viewer's data command (docs/VIEWER.md), run on every scenario the viewer offers.
 add_executable(ravel-viewer-data src/viewer_data_main.cpp)
+target_include_directories(ravel-viewer-data PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(ravel-viewer-data PRIVATE ravel-viewer)
 add_test(NAME viewer_data_smoke
   COMMAND ravel-viewer-data ${CMAKE_CURRENT_BINARY_DIR}/viewer_data_smoke.json smoke 1000000 20000000 1000000

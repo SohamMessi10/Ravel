@@ -62,10 +62,13 @@ The file's layout (keys are sorted, so the same inputs give the same bytes):
 | `scenarios[].name`, `scenario_file`, `scenario_fnv1a64` | Scenario name, file as given, FNV-1a 64 of its bytes |
 | `scenarios[].input_path`, `input_fnv1a64` | The input the scenario names, and the hash it was checked against |
 | `scenarios[].scenario_snapshot_delay_ns` | The delay written in the scenario file |
+| `scenarios[].manifest_json` | The exact `manifest.json` that `ravel-run` writes for this scenario file with the same build and commit: format version, commit, compiler, build type, flags, scenario file, and the scenario, input and delivery-schedule hashes. It has no policy field, and the delivery schedule does not depend on the snapshot delay, so one manifest covers every policy and delay |
 | `scenarios[].runs[]` | One per delay, ascending: `snapshot_delay_ns` and `policies` |
 | `runs[].policies.<policy>` | `trace_csv`, `deliveries_csv`, `summary_json`: the exact text of the files `ravel-run` writes for that policy |
 
-`manifest.json` is not included, because the build is recorded once in `git_commit`.
+`manifest.json` holds no absolute path, username or hostname: `scenario_file` is the path as given on the command line (relative to the repository root), and `flags` holds the compiler flags CMake recorded. When the data is regenerated, the release script checks the manifest for the home directory, username and hostname before committing.
+
+**Durations from the trace.** The viewer's counters add up time from trace rows alone. From 0 ns the consumer is `CORRECT` and `ONE_SIDED` (both books empty), and each row's state and status hold until the next row's time, the last until `observation_end_ns`. `trace_durations` (CTest) applies the same rule in C++ to every policy of the five named scenarios at their own delay, and requires the correct, latent, wrong and withheld times and the publishing and one-sided times to equal `summary.json`.
 
 ## Content-Security-Policy hashes
 

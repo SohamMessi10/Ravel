@@ -8,7 +8,7 @@
 
 namespace ravel {
 namespace {
-nlohmann::json scenario_entry(const ViewerSource& source, const std::vector<Time>& delays) {
+nlohmann::json scenario_entry(const ViewerSource& source, const std::vector<Time>& delays, const BuildInfo& build) {
     const ScenarioFile file = parse_scenario_file(source.scenario_text);
     const Scenario& parsed = file.scenario;
     if (fnv1a64(source.input_text) != parsed.input_fnv1a64)
@@ -39,8 +39,13 @@ nlohmann::json scenario_entry(const ViewerSource& source, const std::vector<Time
         }
         runs.push_back({{"snapshot_delay_ns", delay}, {"policies", policies}});
     }
+    // As ravel-run writes it: the expanded scenario's schedule, hashed as deliveries.csv text.
+    const std::string deliveries = deliveries_csv(build_deliveries(tape, expanded));
+    const std::string manifest = manifest_json(build, source.scenario_file, fnv1a64(source.scenario_text),
+                                               expanded.input_fnv1a64, fnv1a64(deliveries));
     return {
         {"name", parsed.name},
+        {"manifest_json", manifest},
         {"scenario_file", source.scenario_file},
         {"scenario_fnv1a64", hex64(fnv1a64(source.scenario_text))},
         {"input_path", parsed.input_path},
@@ -52,7 +57,7 @@ nlohmann::json scenario_entry(const ViewerSource& source, const std::vector<Time
 }
 
 std::string viewer_data_json(const std::vector<ViewerSource>& sources, const std::vector<Time>& snapshot_delays,
-                             const std::string& git_commit) {
+                             const BuildInfo& build) {
     if (sources.empty()) throw std::invalid_argument("viewer data needs at least one scenario");
     if (snapshot_delays.empty()) throw std::invalid_argument("viewer data needs at least one snapshot delay");
     for (std::size_t i = 0; i < snapshot_delays.size(); ++i) {
@@ -61,11 +66,11 @@ std::string viewer_data_json(const std::vector<ViewerSource>& sources, const std
             throw std::invalid_argument("snapshot delays must be strictly increasing");
     }
     nlohmann::json scenarios = nlohmann::json::array();
-    for (const ViewerSource& source : sources) scenarios.push_back(scenario_entry(source, snapshot_delays));
+    for (const ViewerSource& source : sources) scenarios.push_back(scenario_entry(source, snapshot_delays, build));
     const nlohmann::json data = {
         {"format", "ravel-viewer-data"},
         {"version", 1},
-        {"git_commit", git_commit},
+        {"git_commit", build.git_commit},
         {"units", {{"time", "ns"}, {"price", "ticks"}}},
         {"scenarios", scenarios},
     };
