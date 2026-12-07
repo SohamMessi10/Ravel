@@ -1,4 +1,10 @@
 
+@font-face { font-family: "Instrument Serif"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("assets/fonts/InstrumentSerif-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Geist"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("assets/fonts/Geist-Variable.ttf") format("truetype") tech(variations); }
+@font-face { font-family: "Geist Mono"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("assets/fonts/GeistMono-Variable.ttf") format("truetype") tech(variations); }
 :root {
   --bg: #fbfbfa; --fg: #1d1d1b; --muted: #5f5f5a; --line: #d9d8d3; --card: #ffffff;
   --correct: #3f8f5b; --latent: #c99a2e; --wrong: #c8463d; --withheld: #8d8d88;

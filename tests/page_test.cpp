@@ -49,7 +49,7 @@ int main(int argc, char** argv) try {
     // The policy allows exactly this style and this script, and nothing else.
     const std::string csp = between(page, "content=\"", "\"");
     CHECK(csp == "default-src 'none'; script-src " + csp_hash_source(script) + "; style-src " +
-                     csp_hash_source(style) + "; base-uri 'none'; form-action 'none'");
+                     csp_hash_source(style) + "; font-src 'self'; base-uri 'none'; form-action 'none'");
     CHECK(between(page, "<style>", "</style>") == style);
     CHECK(between(page, "<script>", "</script>") == script);
 
@@ -110,7 +110,14 @@ int main(int argc, char** argv) try {
     for (const char* bad : {"http:", "https:", " src=", " href=", " style=", " onclick", " onload", " oninput",
                             " onchange", "<link", "<iframe", "<img", "<object"})
         CHECK(real_tmpl.find(bad) == std::string::npos);
-    for (const char* bad : {"url(", "@import", "http"}) CHECK(real_style.find(bad) == std::string::npos);
+    for (const char* bad : {"@import", "http", "//"}) CHECK(real_style.find(bad) == std::string::npos);
+    // The only url() references are the self-hosted fonts, which font-src 'self' allows.
+    std::size_t fonts = 0;
+    for (std::size_t at = real_style.find("url("); at != std::string::npos; at = real_style.find("url(", at + 1)) {
+        CHECK(real_style.compare(at, 18, "url(\"assets/fonts/") == 0);
+        ++fonts;
+    }
+    CHECK(fonts == 3);
     for (const char* bad : {"fetch(", "XMLHttpRequest", "WebSocket", "innerHTML", "outerHTML", "insertAdjacentHTML",
                             "eval(", "new Function", "import(", ".style.", "setAttribute('style'", "https:"})
         CHECK(real_script.find(bad) == std::string::npos);

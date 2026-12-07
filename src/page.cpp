@@ -94,7 +94,7 @@ std::string build_page(std::string_view template_html, std::string_view style, s
         throw std::invalid_argument("template must place @CSP@ before @STYLE@, @SCRIPT@ and @DATA@");
 
     const std::string csp = "default-src 'none'; script-src " + csp_hash_source(script) + "; style-src " +
-                            csp_hash_source(style) + "; base-uri 'none'; form-action 'none'";
+                            csp_hash_source(style) + "; font-src 'self'; base-uri 'none'; form-action 'none'";
     const std::array<std::string, 4> values = {csp, std::string(style), std::string(script),
                                                page_data_json(viewer_data_json)};
     std::array<std::size_t, 4> order = {0, 1, 2, 3};
