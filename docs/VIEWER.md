@@ -70,9 +70,17 @@ The file's layout (keys are sorted, so the same inputs give the same bytes):
 
 **Durations from the trace.** The viewer's counters add up time from trace rows alone. From 0 ns the consumer is `CORRECT` and `ONE_SIDED` (both books empty), and each row's state and status hold until the next row's time, the last until `observation_end_ns`. `trace_durations` (CTest) applies the same rule in C++ to every policy of the five named scenarios at their own delay, and requires the correct, latent, wrong and withheld times and the publishing and one-sided times to equal `summary.json`.
 
+## Fonts
+
+The page uses three self-hosted fonts in `docs/assets/fonts/`, each under the SIL Open Font License 1.1 with its licence file next to it:
+- Instrument Serif Regular (`OFL-InstrumentSerif.txt`, "Copyright 2022 The Instrument Serif Project Authors");
+- Geist and Geist Mono, variable weight (`OFL-Geist.txt`, `OFL-GeistMono.txt`, "Copyright 2024 The Geist Project Authors").
+
+They were downloaded from Google Fonts' repository (`github.com/google/fonts`, folders `ofl/instrumentserif`, `ofl/geist`, `ofl/geistmono`) as TrueType files, whose paths and licences were checked there. `SHA256SUMS` records each file's hash. The policy allows them with `font-src 'self'`. Nothing is loaded from another origin, so no font CDN is involved.
+
 ## Content-Security-Policy hashes
 
-The page will carry a policy in a `<meta http-equiv="Content-Security-Policy">` element, which CSP Level 3 supports, except for `frame-ancestors`, `report-uri` and `sandbox`. The policy allows exactly one inline script and one inline style, each identified by a hash-source: `'sha256-` + base64 of the SHA-256 of the element's text content, as UTF-8 + `'`. Whitespace counts, so the hash is computed from the exact text written into the page. Hashes do not cover event-handler attributes (`onclick`) or `style=""` attributes without `'unsafe-hashes'`, so the page uses neither. The embedded data is a `<script type="application/json">` data block. The HTML standard stops processing such an element before the CSP inline check, because its type is not a script type, so it needs no hash.
+The page will carry a policy in a `<meta http-equiv="Content-Security-Policy">` element, which CSP Level 3 supports, except for `frame-ancestors`, `report-uri` and `sandbox`. The policy allows exactly one inline script, one inline style and same-origin fonts, each identified by a hash-source: `'sha256-` + base64 of the SHA-256 of the element's text content, as UTF-8 + `'`. Whitespace counts, so the hash is computed from the exact text written into the page. Hashes do not cover event-handler attributes (`onclick`) or `style=""` attributes without `'unsafe-hashes'`, so the page uses neither. The embedded data is a `<script type="application/json">` data block. The HTML standard stops processing such an element before the CSP inline check, because its type is not a script type, so it needs no hash.
 
 `src/sha256.{hpp,cpp}` implements SHA-256 from FIPS 180-4, and `src/encoding.{hpp,cpp}` implements base64 (RFC 4648 §4) and `csp_hash_source`. Ravel adds no dependency for them. `sha256` checks RFC 6234's three SHA-256 test vectors ("abc", the 56-byte two-block message, and one million "a"). `encoding` checks RFC 4648's seven base64 vectors and the hash-source for "abc", which was worked out by hand from its hex digest.
 
